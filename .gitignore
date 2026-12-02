@@ -11,6 +11,8 @@ __pycache__/
 venv/
 .pytest_cache/
 .ruff_cache/
+backend/seed_passwords.txt
+backend/test_seed.db
 
 # Node / Vue
 node_modules/

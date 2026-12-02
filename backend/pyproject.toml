@@ -1,2 +1,10 @@
 [tool.ruff]
 line-length = 100
+
+[tool.ruff.lint]
+# B008 flags `Depends(...)` as a default-argument call — that's the required
+# FastAPI dependency-injection idiom, not a bug, so it's excluded here.
+ignore = ["B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
