@@ -1,0 +1,40 @@
+{
+  "id": "error-workflow-loopcasts",
+  "name": "LoopCasts – Error Workflow",
+  "nodes": [
+    {
+      "id": "error-trigger",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "parameters": {}
+    },
+    {
+      "id": "notify-admin-error",
+      "name": "Email - Notify Admin",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [500, 300],
+      "parameters": {
+        "fromEmail": "automation@loopcasts.example",
+        "toEmail": "admin@loopcasts.example",
+        "subject": "=LoopCasts automation failed: {{ $json.workflow.name }}",
+        "emailFormat": "text",
+        "text": "=Workflow \"{{ $json.workflow.name }}\" (ID {{ $json.workflow.id }}) failed.\n\nLast node executed: {{ $json.execution.lastNodeExecuted }}\nError: {{ $json.execution.error.message }}\nExecution: {{ $json.execution.url }}",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": { "id": "cred-smtp-mailpit", "name": "Mailpit SMTP" }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [{ "node": "Email - Notify Admin", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {}
+}

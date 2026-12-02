@@ -1,0 +1,506 @@
+{
+  "id": "subscription-lifecycle-loopcasts",
+  "name": "LoopCasts – Subscription Lifecycle",
+  "nodes": [
+    {
+      "id": "schedule-trigger",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 500],
+      "parameters": {
+        "rule": { "interval": [{ "field": "days", "daysInterval": 1, "triggerAtHour": 8 }] }
+      }
+    },
+
+    {
+      "id": "get-expiring",
+      "name": "Get Expiring Accounts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [280, 0],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "parameters": {
+        "method": "GET",
+        "url": "http://api:8000/internal/accounts/expiring",
+        "sendQuery": true,
+        "queryParameters": { "parameters": [{ "name": "within_days", "value": "7" }] },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "cred-internal-api-key", "name": "LoopCasts Internal API Key" }
+      }
+    },
+    {
+      "id": "loop-expiring",
+      "name": "Loop Expiring Accounts",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [560, 0],
+      "parameters": { "batchSize": 1, "options": {} }
+    },
+    {
+      "id": "email-renewal-reminder",
+      "name": "Email - Renewal Reminder",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [840, 40],
+      "parameters": {
+        "fromEmail": "automation@loopcasts.example",
+        "toEmail": "={{ $json.email }}",
+        "subject": "Your LoopCasts subscription expires soon",
+        "emailFormat": "text",
+        "text": "=Hi,\n\nYour {{ $json.product }} subscription is set to expire on {{ $json.end_date }}. Renew to keep access to your courses.\n\n- LoopCasts",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": { "id": "cred-smtp-mailpit", "name": "Mailpit SMTP" }
+      }
+    },
+
+    {
+      "id": "get-lapsed",
+      "name": "Get Lapsed Accounts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [280, 400],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "parameters": {
+        "method": "GET",
+        "url": "http://api:8000/internal/accounts/lapsed",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "cred-internal-api-key", "name": "LoopCasts Internal API Key" }
+      }
+    },
+    {
+      "id": "loop-lapsed",
+      "name": "Loop Lapsed Accounts",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [560, 400],
+      "parameters": { "batchSize": 1, "options": {} }
+    },
+    {
+      "id": "deactivate-account",
+      "name": "Deactivate Account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [840, 360],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "parameters": {
+        "method": "POST",
+        "url": "=http://api:8000/internal/accounts/{{ $json.id }}/deactivate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "cred-internal-api-key", "name": "LoopCasts Internal API Key" }
+      }
+    },
+    {
+      "id": "email-deactivation-notice",
+      "name": "Email - Deactivation Notice",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1120, 360],
+      "parameters": {
+        "fromEmail": "automation@loopcasts.example",
+        "toEmail": "={{ $json.email }}",
+        "subject": "Your LoopCasts account has been deactivated",
+        "emailFormat": "text",
+        "text": "=Hi,\n\nYour {{ $json.product }} subscription lapsed and the grace period has passed, so your account has been deactivated. Renew any time to get access back.\n\n- LoopCasts",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": { "id": "cred-smtp-mailpit", "name": "Mailpit SMTP" }
+      }
+    },
+
+    {
+      "id": "get-unmatched",
+      "name": "Get Unmatched Payments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [280, 820],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "parameters": {
+        "method": "GET",
+        "url": "http://api:8000/internal/payments/unmatched",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "cred-internal-api-key", "name": "LoopCasts Internal API Key" }
+      }
+    },
+    {
+      "id": "loop-unmatched",
+      "name": "Loop Unmatched Payments",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [560, 820],
+      "parameters": { "batchSize": 1, "options": {} }
+    },
+    {
+      "id": "get-candidates",
+      "name": "Get Invoice Candidates",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [840, 780],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "parameters": {
+        "method": "GET",
+        "url": "=http://api:8000/internal/payments/{{ $json.id }}/candidates",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "cred-internal-api-key", "name": "LoopCasts Internal API Key" }
+      }
+    },
+    {
+      "id": "collect-candidates",
+      "name": "Collect Candidates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 780],
+      "alwaysOutputData": true,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const payment = $('Loop Unmatched Payments').item.json;\n// alwaysOutputData on \"Get Invoice Candidates\" forces it to emit one empty\n// placeholder item ({}) when the API returned zero candidates, so this loop\n// doesn't stop dead; filter that placeholder back out here.\nconst candidates = $input.all().map(item => item.json).filter(c => c && c.id !== undefined);\nreturn [{ json: { payment, candidates } }];"
+      }
+    },
+    {
+      "id": "if-has-candidates",
+      "name": "If - Has Candidates",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1400, 780],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-has-candidates",
+              "leftValue": "={{ $json.candidates.length }}",
+              "rightValue": 0,
+              "operator": { "type": "number", "operation": "gt" }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "email-no-candidates",
+      "name": "Email - No Candidates",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1680, 1060],
+      "parameters": {
+        "fromEmail": "automation@loopcasts.example",
+        "toEmail": "admin@loopcasts.example",
+        "subject": "=Payment #{{ $json.payment.id }} has no invoice candidates",
+        "emailFormat": "text",
+        "text": "=Bank transaction #{{ $json.payment.id }} ({{ $json.payment.counterparty_name }}, {{ $json.payment.amount }}, {{ $json.payment.date }}) has no matching invoice candidates in the usual date/amount window. Needs fully manual review.",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": { "id": "cred-smtp-mailpit", "name": "Mailpit SMTP" }
+      }
+    },
+
+    {
+      "id": "ai-suggest-match",
+      "name": "AI - Suggest Match",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.6,
+      "position": [1680, 680],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "parameters": {
+        "promptType": "define",
+        "text": "=You match a bank payment to one of several candidate invoices for LoopCasts BV.\n\nPayment:\n{{ JSON.stringify($json.payment) }}\n\nCandidate invoices:\n{{ JSON.stringify($json.candidates) }}\n\nPick the single best-matching invoice. Reply with ONLY a JSON object, no markdown, no extra text, in this exact shape:\n{\"invoice_id\": <id of the best candidate>, \"confidence\": <number 0-1>, \"reasoning\": \"<one short sentence>\"}",
+        "hasOutputParser": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "gemini-chat-model",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [1680, 900],
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "credentials": {
+        "googlePalmApi": { "id": "cred-gemini", "name": "Gemini" }
+      }
+    },
+    {
+      "id": "parse-ai-suggestion",
+      "name": "Parse AI Suggestion",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1960, 680],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const payment = $('Collect Candidates').item.json.payment;\nconst raw = $input.first().json.text ?? $input.first().json.output ?? '';\nconst cleaned = String(raw).trim().replace(/^```(json)?/i, '').replace(/```$/, '').trim();\nlet parsed;\ntry {\n  parsed = JSON.parse(cleaned);\n} catch (e) {\n  parsed = { invoice_id: null, confidence: 0, reasoning: 'Could not parse AI response: ' + cleaned.slice(0, 200) };\n}\nreturn [{ json: { payment_id: payment.id, invoice_id: parsed.invoice_id, confidence: Number(parsed.confidence) || 0, reasoning: parsed.reasoning } }];"
+      }
+    },
+    {
+      "id": "if-confidence-high",
+      "name": "If - Confidence High",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [2240, 680],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-confidence",
+              "leftValue": "={{ $json.confidence }}",
+              "rightValue": 0.85,
+              "operator": { "type": "number", "operation": "gte" }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "match-payment-auto",
+      "name": "Match Payment (Auto)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2520, 560],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "parameters": {
+        "method": "POST",
+        "url": "=http://api:8000/internal/payments/{{ $json.payment_id }}/match",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ invoice_id: $json.invoice_id, source: 'auto' }) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "cred-internal-api-key", "name": "LoopCasts Internal API Key" }
+      }
+    },
+    {
+      "id": "email-review-ai-suggestion",
+      "name": "Email - Review AI Suggestion",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [2520, 800],
+      "parameters": {
+        "operation": "sendAndWait",
+        "fromEmail": "automation@loopcasts.example",
+        "toEmail": "admin@loopcasts.example",
+        "subject": "=Review needed: payment #{{ $json.payment_id }} match",
+        "message": "=AI suggests invoice {{ $json.invoice_id }} for payment #{{ $json.payment_id }} with confidence {{ $json.confidence }}.\nReasoning: {{ $json.reasoning }}\n\nApprove to confirm this match, or Decline to send it for full manual handling.",
+        "responseType": "approval",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "buttonApprovalStyle": "primary",
+            "disapproveLabel": "Decline",
+            "buttonDisapprovalStyle": "secondary"
+          }
+        },
+        "options": {}
+      },
+      "credentials": {
+        "smtp": { "id": "cred-smtp-mailpit", "name": "Mailpit SMTP" }
+      }
+    },
+    {
+      "id": "if-approved",
+      "name": "If - Approved",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [2800, 800],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-approved",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "match-payment-approved",
+      "name": "Match Payment (Approved)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [3080, 700],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "parameters": {
+        "method": "POST",
+        "url": "=http://api:8000/internal/payments/{{ $('Parse AI Suggestion').item.json.payment_id }}/match",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ invoice_id: $('Parse AI Suggestion').item.json.invoice_id, source: 'approved' }) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "cred-internal-api-key", "name": "LoopCasts Internal API Key" }
+      }
+    },
+    {
+      "id": "email-manual-review-needed",
+      "name": "Email - Manual Review Needed",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [3080, 900],
+      "parameters": {
+        "fromEmail": "automation@loopcasts.example",
+        "toEmail": "admin@loopcasts.example",
+        "subject": "=Payment #{{ $('Parse AI Suggestion').item.json.payment_id }} needs manual handling",
+        "emailFormat": "text",
+        "text": "=The AI-suggested match for payment #{{ $('Parse AI Suggestion').item.json.payment_id }} was declined. Please match it manually.",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": { "id": "cred-smtp-mailpit", "name": "Mailpit SMTP" }
+      }
+    }
+  ],
+
+  "connections": {
+    "Daily Schedule": {
+      "main": [
+        [
+          { "node": "Get Expiring Accounts", "type": "main", "index": 0 },
+          { "node": "Get Lapsed Accounts", "type": "main", "index": 0 },
+          { "node": "Get Unmatched Payments", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+
+    "Get Expiring Accounts": {
+      "main": [[{ "node": "Loop Expiring Accounts", "type": "main", "index": 0 }]]
+    },
+    "Loop Expiring Accounts": {
+      "main": [[], [{ "node": "Email - Renewal Reminder", "type": "main", "index": 0 }]]
+    },
+    "Email - Renewal Reminder": {
+      "main": [[{ "node": "Loop Expiring Accounts", "type": "main", "index": 0 }]]
+    },
+
+    "Get Lapsed Accounts": {
+      "main": [[{ "node": "Loop Lapsed Accounts", "type": "main", "index": 0 }]]
+    },
+    "Loop Lapsed Accounts": {
+      "main": [[], [{ "node": "Deactivate Account", "type": "main", "index": 0 }]]
+    },
+    "Deactivate Account": {
+      "main": [[{ "node": "Email - Deactivation Notice", "type": "main", "index": 0 }]]
+    },
+    "Email - Deactivation Notice": {
+      "main": [[{ "node": "Loop Lapsed Accounts", "type": "main", "index": 0 }]]
+    },
+
+    "Get Unmatched Payments": {
+      "main": [[{ "node": "Loop Unmatched Payments", "type": "main", "index": 0 }]]
+    },
+    "Loop Unmatched Payments": {
+      "main": [[], [{ "node": "Get Invoice Candidates", "type": "main", "index": 0 }]]
+    },
+    "Get Invoice Candidates": {
+      "main": [[{ "node": "Collect Candidates", "type": "main", "index": 0 }]]
+    },
+    "Collect Candidates": {
+      "main": [[{ "node": "If - Has Candidates", "type": "main", "index": 0 }]]
+    },
+    "If - Has Candidates": {
+      "main": [
+        [{ "node": "AI - Suggest Match", "type": "main", "index": 0 }],
+        [{ "node": "Email - No Candidates", "type": "main", "index": 0 }]
+      ]
+    },
+    "Email - No Candidates": {
+      "main": [[{ "node": "Loop Unmatched Payments", "type": "main", "index": 0 }]]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [[{ "node": "AI - Suggest Match", "type": "ai_languageModel", "index": 0 }]]
+    },
+    "AI - Suggest Match": {
+      "main": [[{ "node": "Parse AI Suggestion", "type": "main", "index": 0 }]]
+    },
+    "Parse AI Suggestion": {
+      "main": [[{ "node": "If - Confidence High", "type": "main", "index": 0 }]]
+    },
+    "If - Confidence High": {
+      "main": [
+        [{ "node": "Match Payment (Auto)", "type": "main", "index": 0 }],
+        [{ "node": "Email - Review AI Suggestion", "type": "main", "index": 0 }]
+      ]
+    },
+    "Match Payment (Auto)": {
+      "main": [[{ "node": "Loop Unmatched Payments", "type": "main", "index": 0 }]]
+    },
+    "Email - Review AI Suggestion": {
+      "main": [[{ "node": "If - Approved", "type": "main", "index": 0 }]]
+    },
+    "If - Approved": {
+      "main": [
+        [{ "node": "Match Payment (Approved)", "type": "main", "index": 0 }],
+        [{ "node": "Email - Manual Review Needed", "type": "main", "index": 0 }]
+      ]
+    },
+    "Match Payment (Approved)": {
+      "main": [[{ "node": "Loop Unmatched Payments", "type": "main", "index": 0 }]]
+    },
+    "Email - Manual Review Needed": {
+      "main": [[{ "node": "Loop Unmatched Payments", "type": "main", "index": 0 }]]
+    }
+  },
+
+  "settings": {
+    "errorWorkflow": "error-workflow-loopcasts"
+  }
+}
