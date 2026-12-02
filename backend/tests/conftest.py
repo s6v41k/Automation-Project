@@ -47,6 +47,32 @@ def internal_headers():
     return {"x-internal-key": os.environ["INTERNAL_API_KEY"]}
 
 
+@pytest.fixture(autouse=True)
+def no_real_email(monkeypatch):
+    # None of the auth flows should try to reach a real SMTP server in tests.
+    monkeypatch.setattr("app.email.send_email", lambda *a, **k: None)
+
+
+@pytest.fixture()
+def latest_auth_token():
+    from app.models import AuthToken
+
+    def _get(db_session, purpose):
+        # db_session may still be holding the read snapshot from whatever it
+        # last queried — commit() ends that so this actually sees the token
+        # the API call (on its own session) just wrote. See test_internal.py
+        # for the same gotcha the hard way.
+        db_session.commit()
+        return (
+            db_session.query(AuthToken)
+            .filter(AuthToken.purpose == purpose)
+            .order_by(AuthToken.id.desc())
+            .first()
+        )
+
+    return _get
+
+
 @pytest.fixture()
 def make_user(db_session):
     from app.models import User

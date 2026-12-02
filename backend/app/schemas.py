@@ -8,9 +8,42 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class LoginStepResponse(BaseModel):
+    # Login never returns a token directly — it always hands off to the
+    # email-OTP step (see POST /auth/verify-otp).
+    otp_required: bool = True
+
+
+class VerifyOtpRequest(BaseModel):
+    email: EmailStr
+    code: str
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class RegisterRequest(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str
+
+
+class RequestPasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+
+
+class StatusResponse(BaseModel):
+    status: str = "ok"
 
 
 class CourseOut(BaseModel):

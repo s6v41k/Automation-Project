@@ -1,7 +1,7 @@
 import enum
-from datetime import date
+from datetime import UTC, date, datetime
 
-from sqlalchemy import Boolean, Date, Enum, ForeignKey, Integer, Numeric, String
+from sqlalchemy import Boolean, Date, DateTime, Enum, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -19,6 +19,19 @@ class InvoiceStatus(str, enum.Enum):
     mismatched = "mismatched"
 
 
+class AuthTokenPurpose(str, enum.Enum):
+    verify_email = "verify_email"
+    reset_password = "reset_password"
+    login_otp = "login_otp"
+
+
+def utcnow_naive() -> datetime:
+    # MySQL's DATETIME (and SQLAlchemy's plain DateTime column) has no
+    # timezone, so a tz-aware datetime compared against one read back from
+    # the DB raises TypeError. Keep everything naive-UTC instead.
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -29,6 +42,28 @@ class User(Base):
     start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Defaults to True: existing/seeded accounts come from a trusted historical
+    # export, not self-registration, so they're already "verified". New
+    # self-registered accounts start False (see POST /auth/register).
+    email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class AuthToken(Base):
+    """One-time tokens/codes for email verification, password reset, and
+    login 2FA. A single table covers all three (purpose column) instead of
+    near-identical ones for each."""
+
+    __tablename__ = "auth_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    purpose: Mapped[AuthTokenPurpose] = mapped_column(Enum(AuthTokenPurpose), nullable=False)
+    # Opaque hex token for verify_email/reset_password links; a 6-digit code
+    # for login_otp. Same column, different shape, since it's never both at once.
+    token: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    used: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive)
 
 
 class Course(Base):

@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.database import Base, engine, get_db
 from app.models import Course, CourseStatus, User
-from app.routers import internal
-from app.schemas import CourseOut, LoginRequest, MeOut, TokenResponse
-from app.security import create_access_token, decode_access_token, verify_password
+from app.routers import auth, internal
+from app.schemas import CourseOut, MeOut
+from app.security import decode_access_token
 
 bearer_scheme = HTTPBearer()
 
@@ -28,6 +28,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(auth.router)
 app.include_router(internal.router)
 Instrumentator().instrument(app).expose(app)
 
@@ -46,15 +47,6 @@ def get_current_user(
 @app.get("/health")
 def health():
     return {"status": "ok"}
-
-
-@app.post("/auth/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == payload.email).first()
-    if not user or not user.active or not verify_password(payload.password, user.password_hash):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
-    token = create_access_token(subject=str(user.id))
-    return TokenResponse(access_token=token)
 
 
 @app.get("/courses", response_model=list[CourseOut])

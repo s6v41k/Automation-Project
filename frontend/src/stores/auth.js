@@ -18,14 +18,39 @@ export const useAuthStore = defineStore("auth", {
   },
 
   actions: {
+    // Step 1: password check. Never returns a token directly — a successful
+    // call means an OTP email was sent; finish with verifyOtp().
     async login(email, password) {
-      const { access_token } = await apiFetch("/auth/login", {
+      await apiFetch("/auth/login", { method: "POST", body: { email, password } });
+    },
+
+    async verifyOtp(email, code) {
+      const { access_token } = await apiFetch("/auth/verify-otp", {
         method: "POST",
-        body: { email, password },
+        body: { email, code },
       });
       this.token = access_token;
       sessionStorage.setItem(STORAGE_KEY, access_token);
       await this.fetchMe();
+    },
+
+    async register(email, password) {
+      await apiFetch("/auth/register", { method: "POST", body: { email, password } });
+    },
+
+    async verifyEmail(token) {
+      await apiFetch("/auth/verify-email", { method: "POST", body: { token } });
+    },
+
+    async requestPasswordReset(email) {
+      await apiFetch("/auth/request-password-reset", { method: "POST", body: { email } });
+    },
+
+    async resetPassword(token, newPassword) {
+      await apiFetch("/auth/reset-password", {
+        method: "POST",
+        body: { token, new_password: newPassword },
+      });
     },
 
     async fetchMe() {

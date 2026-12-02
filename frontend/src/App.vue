@@ -23,13 +23,17 @@ const auth = useAuthStore();
           >
             My account
           </RouterLink>
-          <RouterLink
-            v-else
-            to="/login"
-            class="rounded-full bg-violet-600 px-4 py-2 text-white hover:bg-violet-700 transition-colors"
-          >
-            Log in
-          </RouterLink>
+          <template v-else>
+            <RouterLink to="/register" class="text-slate-600 hover:text-slate-900 transition-colors">
+              Sign up
+            </RouterLink>
+            <RouterLink
+              to="/login"
+              class="rounded-full bg-violet-600 px-4 py-2 text-white hover:bg-violet-700 transition-colors"
+            >
+              Log in
+            </RouterLink>
+          </template>
           <RouterLink to="/admin" class="text-slate-400 hover:text-slate-900 transition-colors">
             Ops
           </RouterLink>

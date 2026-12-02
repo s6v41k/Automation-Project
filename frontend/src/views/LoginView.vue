@@ -1,11 +1,13 @@
 <script setup>
 import { ref } from "vue";
-import { useRouter, useRoute } from "vue-router";
+import { RouterLink, useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../stores/auth";
 import { ApiError } from "../api/client";
 
 const email = ref("");
 const password = ref("");
+const code = ref("");
+const step = ref("password"); // "password" | "otp"
 const error = ref(null);
 const submitting = ref(false);
 
@@ -13,14 +15,27 @@ const auth = useAuthStore();
 const router = useRouter();
 const route = useRoute();
 
-async function onSubmit() {
+async function submitPassword() {
   error.value = null;
   submitting.value = true;
   try {
     await auth.login(email.value, password.value);
-    router.push(route.query.redirect ?? { name: "account" });
+    step.value = "otp";
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : "Login failed.";
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function submitOtp() {
+  error.value = null;
+  submitting.value = true;
+  try {
+    await auth.verifyOtp(email.value, code.value);
+    router.push(route.query.redirect ?? { name: "account" });
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : "Invalid or expired code.";
   } finally {
     submitting.value = false;
   }
@@ -29,42 +44,97 @@ async function onSubmit() {
 
 <template>
   <div class="mx-auto max-w-sm px-6 py-20">
-    <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Log in</h1>
-    <p class="mt-2 text-sm text-slate-500">Access your LoopCasts member area.</p>
+    <template v-if="step === 'password'">
+      <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Log in</h1>
+      <p class="mt-2 text-sm text-slate-500">Access your LoopCasts member area.</p>
 
-    <form class="mt-8 space-y-4" @submit.prevent="onSubmit">
-      <div>
-        <label for="email" class="block text-sm font-medium text-slate-700">Email</label>
-        <input
-          id="email"
-          v-model="email"
-          type="email"
-          required
-          autocomplete="email"
-          class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
-        />
-      </div>
-      <div>
-        <label for="password" class="block text-sm font-medium text-slate-700">Password</label>
-        <input
-          id="password"
-          v-model="password"
-          type="password"
-          required
-          autocomplete="current-password"
-          class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
-        />
-      </div>
+      <form class="mt-8 space-y-4" @submit.prevent="submitPassword">
+        <div>
+          <label for="email" class="block text-sm font-medium text-slate-700">Email</label>
+          <input
+            id="email"
+            v-model="email"
+            type="email"
+            required
+            autocomplete="email"
+            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+          />
+        </div>
+        <div>
+          <div class="flex items-center justify-between">
+            <label for="password" class="block text-sm font-medium text-slate-700">Password</label>
+            <RouterLink to="/forgot-password" class="text-xs text-violet-600 hover:text-violet-700">
+              Forgot password?
+            </RouterLink>
+          </div>
+          <input
+            id="password"
+            v-model="password"
+            type="password"
+            required
+            autocomplete="current-password"
+            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+          />
+        </div>
 
-      <p v-if="error" class="text-sm text-red-600">{{ error }}</p>
+        <p v-if="error" class="text-sm text-red-600">{{ error }}</p>
 
-      <button
-        type="submit"
-        :disabled="submitting"
-        class="w-full rounded-lg bg-violet-600 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-violet-700 disabled:opacity-50"
-      >
-        {{ submitting ? "Logging in…" : "Log in" }}
-      </button>
-    </form>
+        <button
+          type="submit"
+          :disabled="submitting"
+          class="w-full rounded-lg bg-violet-600 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-violet-700 disabled:opacity-50"
+        >
+          {{ submitting ? "Checking…" : "Continue" }}
+        </button>
+      </form>
+
+      <p class="mt-6 text-center text-sm text-slate-500">
+        No account yet?
+        <RouterLink to="/register" class="font-medium text-violet-600 hover:text-violet-700">
+          Sign up
+        </RouterLink>
+      </p>
+    </template>
+
+    <template v-else>
+      <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Check your email</h1>
+      <p class="mt-2 text-sm text-slate-500">
+        We sent a one-time code to <span class="font-medium text-slate-700">{{ email }}</span>. Enter it below to finish logging in.
+      </p>
+
+      <form class="mt-8 space-y-4" @submit.prevent="submitOtp">
+        <div>
+          <label for="code" class="block text-sm font-medium text-slate-700">Login code</label>
+          <input
+            id="code"
+            v-model="code"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="6"
+            required
+            placeholder="123456"
+            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-center text-lg tracking-[0.3em] focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+          />
+        </div>
+
+        <p v-if="error" class="text-sm text-red-600">{{ error }}</p>
+
+        <button
+          type="submit"
+          :disabled="submitting"
+          class="w-full rounded-lg bg-violet-600 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-violet-700 disabled:opacity-50"
+        >
+          {{ submitting ? "Verifying…" : "Verify and log in" }}
+        </button>
+        <button
+          type="button"
+          class="w-full text-sm text-slate-500 hover:text-slate-900"
+          @click="step = 'password'"
+        >
+          Back
+        </button>
+      </form>
+    </template>
   </div>
 </template>
