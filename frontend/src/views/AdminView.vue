@@ -70,28 +70,61 @@ async function match(paymentId, invoiceId) {
     </p>
 
     <!-- key gate -->
-    <form
-      v-if="!ops.hasKey"
-      class="mt-8 max-w-sm rounded-2xl border border-slate-200 bg-white p-6"
-      @submit.prevent="submitKey"
-    >
-      <label class="block text-sm font-medium text-slate-700" for="ops-key">
-        Internal API key
-      </label>
-      <input
-        id="ops-key"
-        v-model="keyInput"
-        type="password"
-        placeholder="INTERNAL_API_KEY"
-        class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-violet-500 focus:outline-none"
-      />
-      <button
-        type="submit"
-        class="mt-4 w-full rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-700"
+    <div v-if="!ops.hasKey" class="mt-16 flex justify-center">
+      <form
+        class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-8 shadow-sm shadow-slate-900/5"
+        @submit.prevent="submitKey"
       >
-        Unlock
-      </button>
-    </form>
+        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-violet-100">
+          <svg viewBox="0 0 24 24" fill="none" class="h-6 w-6 text-violet-600" aria-hidden="true">
+            <path
+              d="M7 11V7a5 5 0 0 1 10 0v4M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </div>
+
+        <h2 class="mt-4 text-center text-lg font-semibold text-slate-900">Staff access only</h2>
+        <p class="mt-1 text-center text-sm text-slate-500">
+          Paste the internal API key to unlock the dashboard.
+        </p>
+
+        <label class="mt-6 block text-sm font-medium text-slate-700" for="ops-key">
+          Internal API key
+        </label>
+        <input
+          id="ops-key"
+          v-model="keyInput"
+          type="password"
+          placeholder="••••••••••••••••••••"
+          autofocus
+          class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-300 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-100"
+        />
+        <button
+          type="submit"
+          class="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-violet-700"
+        >
+          Unlock dashboard
+          <svg viewBox="0 0 24 24" fill="none" class="h-4 w-4" aria-hidden="true">
+            <path
+              d="M5 12h14m-6-6 6 6-6 6"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+
+        <p class="mt-5 text-center text-xs text-slate-400">
+          Same value as <code class="rounded bg-slate-100 px-1 py-0.5">INTERNAL_API_KEY</code> in
+          <code class="rounded bg-slate-100 px-1 py-0.5">.env</code> — the key n8n already uses.
+        </p>
+      </form>
+    </div>
 
     <template v-else>
       <p v-if="ops.loading" class="mt-12 text-slate-400">Loading…</p>

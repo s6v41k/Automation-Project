@@ -95,8 +95,12 @@ services:
     restart: unless-stopped
     depends_on:
       - prometheus
+      - mysql
     environment:
       GF_SECURITY_ADMIN_PASSWORD: admin
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
     volumes:

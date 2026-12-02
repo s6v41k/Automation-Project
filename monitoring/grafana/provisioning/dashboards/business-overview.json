@@ -1,0 +1,109 @@
+{
+  "uid": "loopcasts-business",
+  "title": "LoopCasts – Business Overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "timezone": "browser",
+  "time": { "from": "now-1y", "to": "now" },
+  "refresh": "",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Active users",
+      "type": "stat",
+      "datasource": { "type": "mysql", "uid": "loopcasts-mysql" },
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        { "rawSql": "SELECT COUNT(*) AS value FROM users WHERE active = 1", "format": "table", "refId": "A" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Total users",
+      "type": "stat",
+      "datasource": { "type": "mysql", "uid": "loopcasts-mysql" },
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
+      "targets": [{ "rawSql": "SELECT COUNT(*) AS value FROM users", "format": "table", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "title": "Total revenue",
+      "type": "stat",
+      "datasource": { "type": "mysql", "uid": "loopcasts-mysql" },
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "currencyEUR" }, "overrides": [] },
+      "targets": [{ "rawSql": "SELECT SUM(price) AS value FROM orders", "format": "table", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "title": "Live courses",
+      "type": "stat",
+      "datasource": { "type": "mysql", "uid": "loopcasts-mysql" },
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        {
+          "rawSql": "SELECT COUNT(*) AS value FROM courses WHERE status = 'live'",
+          "format": "table",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Orders per month",
+      "type": "barchart",
+      "datasource": { "type": "mysql", "uid": "loopcasts-mysql" },
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 6 },
+      "targets": [
+        {
+          "rawSql": "SELECT DATE_FORMAT(order_date, '%Y-%m') AS month, COUNT(*) AS orders FROM orders GROUP BY month ORDER BY month",
+          "format": "table",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Orders by product",
+      "type": "table",
+      "datasource": { "type": "mysql", "uid": "loopcasts-mysql" },
+      "gridPos": { "h": 9, "w": 8, "x": 0, "y": 15 },
+      "targets": [
+        {
+          "rawSql": "SELECT product, COUNT(*) AS orders, SUM(price) AS revenue FROM orders GROUP BY product ORDER BY revenue DESC",
+          "format": "table",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Invoice status breakdown",
+      "type": "table",
+      "datasource": { "type": "mysql", "uid": "loopcasts-mysql" },
+      "gridPos": { "h": 9, "w": 8, "x": 8, "y": 15 },
+      "targets": [
+        {
+          "rawSql": "SELECT status, COUNT(*) AS invoices, SUM(amount) AS total_amount FROM invoices GROUP BY status",
+          "format": "table",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Top 10 courses by price",
+      "type": "table",
+      "datasource": { "type": "mysql", "uid": "loopcasts-mysql" },
+      "gridPos": { "h": 9, "w": 8, "x": 16, "y": 15 },
+      "targets": [
+        {
+          "rawSql": "SELECT title, level, price FROM courses WHERE status = 'live' ORDER BY price DESC LIMIT 10",
+          "format": "table",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}

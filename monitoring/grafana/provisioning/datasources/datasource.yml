@@ -7,3 +7,18 @@ datasources:
     url: http://prometheus:9090
     uid: prometheus
     isDefault: true
+
+  - name: LoopCasts MySQL
+    type: mysql
+    access: proxy
+    url: mysql:3306
+    # Values come from the container's own env (set in docker-compose.yml from
+    # .env), never written into this committed file.
+    database: $__env{DB_NAME}
+    user: $__env{DB_USER}
+    uid: loopcasts-mysql
+    secureJsonData:
+      password: $__env{DB_PASSWORD}
+    jsonData:
+      maxOpenConns: 5
+      maxIdleConns: 2
