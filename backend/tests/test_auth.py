@@ -163,3 +163,78 @@ def test_reset_token_cannot_be_reused(client, make_user, db_session, latest_auth
         "/auth/reset-password", json={"token": reset_token.token, "new_password": "second-password"}
     )
     assert second.status_code == 400
+
+
+def test_resend_verification_issues_new_token(client, db_session, latest_auth_token):
+    client.post("/auth/register", json={"email": "resend@example.com", "password": "s3cret!"})
+    first_token = latest_auth_token(db_session, AuthTokenPurpose.verify_email)
+
+    resp = client.post("/auth/resend-verification", json={"email": "resend@example.com"})
+    assert resp.status_code == 200
+
+    second_token = latest_auth_token(db_session, AuthTokenPurpose.verify_email)
+    assert second_token.id != first_token.id
+    assert not second_token.used
+
+
+def test_resend_verification_silent_for_unknown_email(client):
+    resp = client.post("/auth/resend-verification", json={"email": "ghost@example.com"})
+
+    assert resp.status_code == 200
+
+
+def test_resend_verification_noop_if_already_verified(client, make_user, db_session, latest_auth_token):
+    make_user(email="already@example.com")
+
+    resp = client.post("/auth/resend-verification", json={"email": "already@example.com"})
+
+    assert resp.status_code == 200
+    assert latest_auth_token(db_session, AuthTokenPurpose.verify_email) is None
+
+
+def test_change_password_success(client, logged_in_user, db_session):
+    user, headers = logged_in_user(email="changeme@example.com")
+
+    resp = client.post(
+        "/auth/change-password",
+        json={"current_password": "correct-password", "new_password": "brand-new-password"},
+        headers=headers,
+    )
+
+    assert resp.status_code == 200
+    db_session.commit()
+    db_session.refresh(user)
+    assert verify_password("brand-new-password", user.password_hash)
+
+
+def test_change_password_wrong_current_password(client, logged_in_user):
+    _user, headers = logged_in_user(email="wrongcur@example.com")
+
+    resp = client.post(
+        "/auth/change-password",
+        json={"current_password": "not-the-password", "new_password": "brand-new-password"},
+        headers=headers,
+    )
+
+    assert resp.status_code == 401
+
+
+def test_change_password_requires_auth(client):
+    resp = client.post(
+        "/auth/change-password", json={"current_password": "x", "new_password": "y12345678"}
+    )
+
+    assert resp.status_code == 403
+
+
+def test_login_rate_limited_after_too_many_attempts(client, make_user):
+    make_user(email="ratelimited@example.com")
+
+    for _ in range(5):
+        resp = client.post(
+            "/auth/login", json={"email": "ratelimited@example.com", "password": "wrong"}
+        )
+        assert resp.status_code == 401
+
+    resp = client.post("/auth/login", json={"email": "ratelimited@example.com", "password": "wrong"})
+    assert resp.status_code == 429

@@ -42,6 +42,10 @@ export const useAuthStore = defineStore("auth", {
       await apiFetch("/auth/verify-email", { method: "POST", body: { token } });
     },
 
+    async resendVerification(email) {
+      await apiFetch("/auth/resend-verification", { method: "POST", body: { email } });
+    },
+
     async requestPasswordReset(email) {
       await apiFetch("/auth/request-password-reset", { method: "POST", body: { email } });
     },
@@ -55,6 +59,14 @@ export const useAuthStore = defineStore("auth", {
 
     async fetchMe() {
       this.user = await apiFetch("/me", { token: this.token });
+    },
+
+    async changePassword(currentPassword, newPassword) {
+      await apiFetch("/auth/change-password", {
+        method: "POST",
+        token: this.token,
+        body: { current_password: currentPassword, new_password: newPassword },
+      });
     },
 
     logout() {

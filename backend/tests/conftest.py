@@ -53,6 +53,32 @@ def no_real_email(monkeypatch):
     monkeypatch.setattr("app.email.send_email", lambda *a, **k: None)
 
 
+@pytest.fixture(autouse=True)
+def reset_rate_limits():
+    from app.rate_limit import _attempts
+
+    _attempts.clear()
+    yield
+    _attempts.clear()
+
+
+@pytest.fixture()
+def logged_in_user(client, make_user, db_session, latest_auth_token):
+    """Create a verified user and drive the real login+OTP flow, returning
+    (user, headers) — for tests of endpoints behind get_current_user."""
+    from app.models import AuthTokenPurpose
+
+    def _make(**overrides):
+        user = make_user(**overrides)
+        client.post("/auth/login", json={"email": user.email, "password": "correct-password"})
+        otp = latest_auth_token(db_session, AuthTokenPurpose.login_otp)
+        resp = client.post("/auth/verify-otp", json={"email": user.email, "code": otp.token})
+        token = resp.json()["access_token"]
+        return user, {"Authorization": f"Bearer {token}"}
+
+    return _make
+
+
 @pytest.fixture()
 def latest_auth_token():
     from app.models import AuthToken

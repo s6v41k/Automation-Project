@@ -93,6 +93,10 @@ class Order(Base):
     price: Mapped[float] = mapped_column(Numeric(8, 2), nullable=False)
     order_date: Mapped[date] = mapped_column(Date, nullable=False)
     account_created: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # NULL for historical orders imported from the original Excel export
+    # (matched to a user by email only, same as the real export was). Set for
+    # anything bought live through the new checkout flow (see routers/orders.py).
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
 
     invoices: Mapped[list["Invoice"]] = relationship(back_populates="order")
 

@@ -1,7 +1,7 @@
 import secrets
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.config import (
@@ -9,8 +9,15 @@ from app.config import (
     FRONTEND_URL,
     LOGIN_OTP_MINUTES,
     PASSWORD_RESET_TOKEN_MINUTES,
+    RATE_LIMIT_LOGIN,
+    RATE_LIMIT_OTP,
+    RATE_LIMIT_PASSWORD_RESET_REQUEST,
+    RATE_LIMIT_REGISTER,
+    RATE_LIMIT_RESEND_VERIFICATION,
+    RATE_LIMIT_RESET_PASSWORD,
 )
 from app.database import get_db
+from app.deps import get_current_user
 from app.email import (
     send_login_otp_email,
     send_password_changed_email,
@@ -18,11 +25,14 @@ from app.email import (
     send_verification_email,
 )
 from app.models import AuthToken, AuthTokenPurpose, User, utcnow_naive
+from app.rate_limit import check_rate_limit
 from app.schemas import (
+    ChangePasswordRequest,
     LoginRequest,
     LoginStepResponse,
     RegisterRequest,
     RequestPasswordResetRequest,
+    ResendVerificationRequest,
     ResetPasswordRequest,
     StatusResponse,
     TokenResponse,
@@ -65,7 +75,10 @@ def _consume_token(
 
 
 @router.post("/register", response_model=StatusResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(f"register:{client_ip}", *RATE_LIMIT_REGISTER)
+
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
 
@@ -98,8 +111,22 @@ def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
     return StatusResponse()
 
 
+@router.post("/resend-verification", response_model=StatusResponse)
+def resend_verification(payload: ResendVerificationRequest, db: Session = Depends(get_db)):
+    check_rate_limit(f"resend-verification:{payload.email}", *RATE_LIMIT_RESEND_VERIFICATION)
+
+    user = db.query(User).filter(User.email == payload.email).first()
+    if user and not user.email_verified:
+        token = _issue_token(db, user, AuthTokenPurpose.verify_email, EMAIL_VERIFICATION_TOKEN_MINUTES)
+        send_verification_email(user.email, token, FRONTEND_URL)
+    # Always 200 — same no-enumeration reasoning as request-password-reset.
+    return StatusResponse()
+
+
 @router.post("/login", response_model=LoginStepResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
+    check_rate_limit(f"login:{payload.email}", *RATE_LIMIT_LOGIN)
+
     user = db.query(User).filter(User.email == payload.email).first()
     if not user or not user.active or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
@@ -113,6 +140,8 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 
 @router.post("/verify-otp", response_model=TokenResponse)
 def verify_otp(payload: VerifyOtpRequest, db: Session = Depends(get_db)):
+    check_rate_limit(f"verify-otp:{payload.email}", *RATE_LIMIT_OTP)
+
     user = db.query(User).filter(User.email == payload.email).first()
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid code")
@@ -125,6 +154,8 @@ def verify_otp(payload: VerifyOtpRequest, db: Session = Depends(get_db)):
 
 @router.post("/request-password-reset", response_model=StatusResponse)
 def request_password_reset(payload: RequestPasswordResetRequest, db: Session = Depends(get_db)):
+    check_rate_limit(f"request-password-reset:{payload.email}", *RATE_LIMIT_PASSWORD_RESET_REQUEST)
+
     user = db.query(User).filter(User.email == payload.email).first()
     if user:
         token = _issue_token(db, user, AuthTokenPurpose.reset_password, PASSWORD_RESET_TOKEN_MINUTES)
@@ -136,10 +167,26 @@ def request_password_reset(payload: RequestPasswordResetRequest, db: Session = D
 
 @router.post("/reset-password", response_model=StatusResponse)
 def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    check_rate_limit(f"reset-password:{payload.token}", *RATE_LIMIT_RESET_PASSWORD)
+
     record = _consume_token(db, AuthTokenPurpose.reset_password, payload.token)
     if not record:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired token")
     user = db.query(User).filter(User.id == record.user_id).first()
+    user.password_hash = hash_password(payload.new_password)
+    db.commit()
+    send_password_changed_email(user.email)
+    return StatusResponse()
+
+
+@router.post("/change-password", response_model=StatusResponse)
+def change_password(
+    payload: ChangePasswordRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Current password is incorrect")
     user.password_hash = hash_password(payload.new_password)
     db.commit()
     send_password_changed_email(user.email)

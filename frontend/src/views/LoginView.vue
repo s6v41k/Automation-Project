@@ -9,7 +9,9 @@ const password = ref("");
 const code = ref("");
 const step = ref("password"); // "password" | "otp"
 const error = ref(null);
+const needsVerification = ref(false);
 const submitting = ref(false);
+const resent = ref(false);
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -17,14 +19,29 @@ const route = useRoute();
 
 async function submitPassword() {
   error.value = null;
+  needsVerification.value = false;
   submitting.value = true;
   try {
     await auth.login(email.value, password.value);
     step.value = "otp";
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : "Login failed.";
+    if (err instanceof ApiError && err.status === 403) {
+      needsVerification.value = true;
+      error.value = err.message;
+    } else {
+      error.value = err instanceof ApiError ? err.message : "Login failed.";
+    }
   } finally {
     submitting.value = false;
+  }
+}
+
+async function resendVerification() {
+  resent.value = false;
+  try {
+    await auth.resendVerification(email.value);
+  } finally {
+    resent.value = true;
   }
 }
 
@@ -38,6 +55,15 @@ async function submitOtp() {
     error.value = err instanceof ApiError ? err.message : "Invalid or expired code.";
   } finally {
     submitting.value = false;
+  }
+}
+
+async function resendCode() {
+  error.value = null;
+  try {
+    await auth.login(email.value, password.value);
+  } catch {
+    // ignore — the user is already on the OTP screen regardless
   }
 }
 </script>
@@ -78,6 +104,17 @@ async function submitOtp() {
         </div>
 
         <p v-if="error" class="text-sm text-red-600">{{ error }}</p>
+        <button
+          v-if="needsVerification && !resent"
+          type="button"
+          class="text-sm font-medium text-violet-600 hover:text-violet-700"
+          @click="resendVerification"
+        >
+          Resend verification email
+        </button>
+        <p v-if="resent" class="text-sm text-emerald-600">
+          If that account exists, a new verification email is on its way.
+        </p>
 
         <button
           type="submit"
@@ -127,13 +164,14 @@ async function submitOtp() {
         >
           {{ submitting ? "Verifying…" : "Verify and log in" }}
         </button>
-        <button
-          type="button"
-          class="w-full text-sm text-slate-500 hover:text-slate-900"
-          @click="step = 'password'"
-        >
-          Back
-        </button>
+        <div class="flex items-center justify-between">
+          <button type="button" class="text-sm text-slate-500 hover:text-slate-900" @click="step = 'password'">
+            Back
+          </button>
+          <button type="button" class="text-sm text-violet-600 hover:text-violet-700" @click="resendCode">
+            Resend code
+          </button>
+        </div>
       </form>
     </template>
   </div>

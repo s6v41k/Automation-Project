@@ -2,17 +2,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy.orm import Session
 
 from app.database import Base, engine, get_db
+from app.deps import get_current_user
 from app.models import Course, CourseStatus, User
-from app.routers import auth, internal
+from app.routers import auth, internal, orders
 from app.schemas import CourseOut, MeOut
-from app.security import decode_access_token
-
-bearer_scheme = HTTPBearer()
 
 
 @asynccontextmanager
@@ -30,18 +27,8 @@ app.add_middleware(
 )
 app.include_router(auth.router)
 app.include_router(internal.router)
+app.include_router(orders.router)
 Instrumentator().instrument(app).expose(app)
-
-
-def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
-    db: Session = Depends(get_db),
-) -> User:
-    user_id = decode_access_token(credentials.credentials)
-    user = db.query(User).filter(User.id == int(user_id)).first()
-    if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
-    return user
 
 
 @app.get("/health")

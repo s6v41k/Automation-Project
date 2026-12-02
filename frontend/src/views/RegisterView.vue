@@ -9,6 +9,7 @@ const password = ref("");
 const error = ref(null);
 const submitting = ref(false);
 const done = ref(false);
+const resent = ref(false);
 
 const auth = useAuthStore();
 
@@ -24,6 +25,15 @@ async function onSubmit() {
     submitting.value = false;
   }
 }
+
+async function resend() {
+  resent.value = false;
+  try {
+    await auth.resendVerification(email.value);
+  } finally {
+    resent.value = true;
+  }
+}
 </script>
 
 <template>
@@ -34,6 +44,15 @@ async function onSubmit() {
         We sent a confirmation link to <span class="font-medium text-slate-700">{{ email }}</span>.
         Click it to activate your account, then log in.
       </p>
+      <p v-if="resent" class="mt-3 text-sm text-emerald-600">Sent again — check your inbox.</p>
+      <button
+        v-else
+        type="button"
+        class="mt-3 text-sm font-medium text-violet-600 hover:text-violet-700"
+        @click="resend"
+      >
+        Didn't get it? Resend
+      </button>
       <RouterLink
         to="/login"
         class="mt-8 block w-full rounded-lg bg-violet-600 py-2.5 text-center text-sm font-semibold text-white hover:bg-violet-700"

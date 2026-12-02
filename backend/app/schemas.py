@@ -46,6 +46,34 @@ class StatusResponse(BaseModel):
     status: str = "ok"
 
 
+class ResendVerificationRequest(BaseModel):
+    email: EmailStr
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+
+class ProductOut(BaseModel):
+    product: str
+    price: float
+
+
+class CreateOrderRequest(BaseModel):
+    product: str
+
+
+class OrderOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    product: str
+    price: float
+    order_date: date
+    invoice_status: str | None = None
+
+
 class CourseOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
