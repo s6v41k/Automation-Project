@@ -46,6 +46,20 @@ services:
       - ./frontend:/app
       - /app/node_modules
 
+  mcp:
+    build:
+      context: ./mcp-server
+    depends_on:
+      - api
+    environment:
+      API_BASE_URL: http://api:8000
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+    ports:
+      - "3333:3333"
+    volumes:
+      - ./mcp-server:/app
+      - /app/node_modules
+
   mailpit:
     image: axllent/mailpit
     restart: unless-stopped
