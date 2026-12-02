@@ -6,34 +6,108 @@ SQL-injection vulnerability (raw string concatenation in the login query) and
 MD5 password hashing — see `starting-point/LoopCasts/` for the original
 materials. This repo rebuilds it as a proper product:
 
-- a Vue 3 course-platform frontend,
+- a Vue 3 course-platform frontend (catalog, auth with email verification +
+  2FA, checkout, account/billing, an internal ops dashboard),
 - a secure Python (FastAPI) backend,
 - an n8n-driven subscription-lifecycle automation (renewal reminders,
-  AI-assisted payment matching, lapsed-account deactivation).
+  AI-assisted payment matching with a human-in-the-loop email approval step,
+  lapsed-account deactivation) — the graded deliverable,
+- an MCP server exposing the same ops operations as AI-callable tools,
+- Prometheus + Grafana observability over both the automation and the
+  underlying business data.
 
 ## Running locally
 
-1. `cp .env.example .env` and fill in real values.
+1. `cp .env.example .env` and fill in real values (SMTP/mail settings can
+   stay as-is — Mailpit catches everything in dev, no real email is ever
+   sent).
 2. `docker compose up -d --build`
-3. `scripts/seed_db.sh` (added in Phase 2) to load sample data.
+3. `scripts/seed_db.sh` to load real sample data from `starting-point/`
+   (~1900 users, so this takes a few minutes — it's hashing every password
+   with bcrypt).
 
-| Service       | URL                          |
-|---------------|-------------------------------|
-| Frontend      | http://localhost:5173        |
-| Backend API   | http://localhost:8000 (docs at `/docs`) |
-| MySQL         | localhost:3307 (host-side port, to avoid clashing with a local MySQL install; containers talk to `mysql:3306` internally) |
-| Mailpit (mail catcher UI) | http://localhost:8025 |
-| n8n           | http://localhost:5678        |
+| Service                      | URL                                      |
+|-------------------------------|-------------------------------------------|
+| Frontend                     | http://localhost:5173                     |
+| Backend API                  | http://localhost:8000 (docs at `/docs`)   |
+| Ops dashboard                 | http://localhost:5173/admin (needs `INTERNAL_API_KEY` from `.env`) |
+| MySQL                         | localhost:3307 (host-side port, to avoid clashing with a local MySQL install; containers talk to `mysql:3306` internally) |
+| Mailpit (mail catcher UI)     | http://localhost:8025                     |
+| n8n                           | http://localhost:5678                     |
+| MCP server                    | http://localhost:3333/mcp (Streamable HTTP) |
+| Prometheus                    | http://localhost:9090                     |
+| Grafana                       | http://localhost:3000 (`admin`/`admin`)   |
 
-Mailpit catches all outgoing mail in dev — no real email is ever sent.
+To reset everything and reseed from scratch: `scripts/reset_env.sh` (wipes
+all containers/volumes first — destructive, local dev only).
 
-## Project phases
+## Architecture
 
-| Phase | What                                                        | Status |
-|-------|--------------------------------------------------------------|--------|
-| 1     | Infrastructure: repo, Docker Compose, CI, issue templates    | Done |
-| 2     | Backend: FastAPI + MySQL data model, auth, internal API      | Not started |
-| 3     | Frontend: Vue 3 course-platform UI                            | Not started |
-| 4     | n8n subscription-lifecycle automation (the graded deliverable) | Not started |
+```
+frontend (Vue 3)  --->  backend (FastAPI + MySQL)  <---  n8n workflows
+       |                        ^   ^                         |
+       |                        |   |                         v
+  ops dashboard ----------------+   +---- MCP server      Mailpit (SMTP)
+       |                                       ^
+       v                                       |
+   Prometheus <--- /metrics            AI client (Claude, etc.)
+       |
+       v
+    Grafana (Ops automation + Business Overview dashboards,
+             the latter querying MySQL directly)
+```
+
+The backend is the single source of truth. n8n, the ops dashboard, and the
+MCP server are three different front doors onto the same `/internal/*`
+endpoints — they don't duplicate any business logic.
+
+## What's in the backend
+
+- **Auth**: register (email verification required before first login),
+  two-factor login (password, then a one-time code emailed separately),
+  forgot/reset password, change password, resend verification/OTP, basic
+  in-memory rate limiting on all of the above.
+- **Catalog**: courses, course detail.
+- **Checkout**: fixed-price plans (`single`/`monthly`/`yearly`/`team`, priced
+  from the original historical order data) — buying creates an order and an
+  unpaid invoice and emails a confirmation. A payment matched to that invoice
+  (by n8n, a human on the ops dashboard, or an AI client via MCP) activates
+  the account and extends its `end_date`.
+- **Internal ops API** (`/internal/*`, protected by a shared `x-internal-key`
+  header): expiring/lapsed accounts, deactivate/reactivate, unmatched
+  payments and their invoice candidates, payment matching. This is what the
+  n8n workflow, the ops dashboard, and the MCP server all call.
+
+## Phase 4: the graded n8n automation
+
+`n8n/workflows/subscription-lifecycle.json`, scheduled daily, three branches:
+
+1. **Renewal reminders** — email accounts expiring soon.
+2. **Lapsed deactivation** — deactivate accounts past the grace period.
+3. **AI-assisted payment matching** — for each unmatched bank transaction,
+   fetch candidate invoices, ask an LLM (Gemini) to pick the best match with a
+   confidence score. High confidence auto-matches; anything else pauses the
+   workflow and emails a human an Approve/Decline button
+   (`sendAndWait`) before matching.
+
+`n8n/workflows/error-workflow.json` emails an admin if the main workflow
+fails (wired up via the workflow's `errorWorkflow` setting).
+
+## Testing
+
+- Backend: `docker compose exec api pytest` (runs against an isolated
+  sqlite database, not the real MySQL one — see `backend/tests/conftest.py`).
+- Frontend: `docker compose exec web npm run lint && npm run build`.
+- CI (`.github/workflows/ci.yml`) runs both on every PR.
+
+## Known simplifications
+
+- Rate limiting is in-memory per-process — fine for this single-container
+  dev deployment, would need a shared store (Redis) for anything else.
+- No migration tool (Alembic etc.) — schema changes after the initial
+  `Base.metadata.create_all()` were applied by hand (see git history for the
+  exact `ALTER TABLE` statements run against the dev database).
+- The MCP server and the ops dashboard don't have their own auth beyond a
+  shared key — acceptable for local dev, not for exposing either publicly.
 
 See `CONTRIBUTING.md` for the branch model and PR flow.

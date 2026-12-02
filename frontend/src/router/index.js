@@ -35,6 +35,11 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     { path: "/admin", name: "admin", component: () => import("../views/AdminView.vue") },
+    {
+      path: "/:pathMatch(.*)*",
+      name: "not-found",
+      component: () => import("../views/NotFoundView.vue"),
+    },
   ],
 });
 

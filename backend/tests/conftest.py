@@ -50,7 +50,12 @@ def internal_headers():
 @pytest.fixture(autouse=True)
 def no_real_email(monkeypatch):
     # None of the auth flows should try to reach a real SMTP server in tests.
-    monkeypatch.setattr("app.email.send_email", lambda *a, **k: None)
+    # Returned as a Mock (not just a no-op) so tests can assert on calls.
+    from unittest.mock import MagicMock
+
+    mock = MagicMock()
+    monkeypatch.setattr("app.email.send_email", mock)
+    return mock
 
 
 @pytest.fixture(autouse=True)

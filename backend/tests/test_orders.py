@@ -43,6 +43,19 @@ def test_create_order_creates_order_and_unpaid_invoice(client, logged_in_user, d
     assert round(float(order.invoices[0].vat_amount), 2) == round(15.00 * 0.21, 2)
 
 
+def test_create_order_sends_confirmation_email(client, logged_in_user, no_real_email):
+    _user, headers = logged_in_user(email="confirmme@example.com")
+    no_real_email.reset_mock()  # logging in already sent one OTP email
+
+    resp = client.post("/orders", json={"product": "single"}, headers=headers)
+
+    assert resp.status_code == 201
+    no_real_email.assert_called_once()
+    (to, subject, _body), _kwargs = no_real_email.call_args
+    assert to == "confirmme@example.com"
+    assert "order" in subject.lower()
+
+
 def test_create_order_rejects_unknown_product(client, logged_in_user):
     _user, headers = logged_in_user(email="badproduct@example.com")
 

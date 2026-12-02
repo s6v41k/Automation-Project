@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.config import PRODUCT_PRICES, VAT_RATE
 from app.database import get_db
 from app.deps import get_current_user
+from app.email import send_order_confirmation_email
 from app.models import Invoice, InvoiceStatus, Order, User
 from app.schemas import CreateOrderRequest, OrderOut, ProductOut
 
@@ -83,4 +84,8 @@ def create_order(
     db.add(invoice)
     db.commit()
     db.refresh(order)
+
+    send_order_confirmation_email(
+        user.email, invoice.invoice_number, order.product, float(invoice.amount), float(invoice.vat_amount)
+    )
     return _order_out(order)

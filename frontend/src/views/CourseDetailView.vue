@@ -3,11 +3,13 @@ import { ref, onMounted } from "vue";
 import { RouterLink } from "vue-router";
 import { apiFetch, ApiError } from "../api/client";
 import { formatDuration, formatPrice } from "../utils/format";
+import { useAuthStore } from "../stores/auth";
 
 const props = defineProps({
   id: { type: [String, Number], required: true },
 });
 
+const auth = useAuthStore();
 const course = ref(null);
 const loading = ref(true);
 const error = ref(null);
@@ -15,6 +17,9 @@ const error = ref(null);
 onMounted(async () => {
   try {
     course.value = await apiFetch(`/courses/${props.id}`);
+    if (auth.isAuthenticated && !auth.user) {
+      await auth.fetchMe().catch(() => {});
+    }
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : "Could not load this course.";
   } finally {
@@ -59,6 +64,32 @@ onMounted(async () => {
           <dd class="mt-1 text-lg font-semibold text-slate-900">{{ formatPrice(course.price) }}</dd>
         </div>
       </dl>
+
+      <div class="mt-8 rounded-2xl border border-slate-200 bg-white p-6">
+        <template v-if="!auth.isAuthenticated">
+          <p class="text-sm text-slate-600">Log in to see if this course is included in your plan.</p>
+          <RouterLink
+            :to="{ name: 'login', query: { redirect: `/courses/${props.id}` } }"
+            class="mt-4 inline-block rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700"
+          >
+            Log in to access
+          </RouterLink>
+        </template>
+        <template v-else-if="auth.user?.active">
+          <p class="flex items-center gap-2 text-sm font-medium text-emerald-700">
+            <span>✓</span> Included in your {{ auth.user.product }} plan.
+          </p>
+        </template>
+        <template v-else>
+          <p class="text-sm text-slate-600">You need an active plan to access this course.</p>
+          <RouterLink
+            to="/account"
+            class="mt-4 inline-block rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700"
+          >
+            Subscribe to unlock
+          </RouterLink>
+        </template>
+      </div>
     </div>
   </div>
 </template>

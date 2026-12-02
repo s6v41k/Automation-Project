@@ -51,3 +51,19 @@ def send_login_otp_email(to: str, code: str) -> None:
         "Your LoopCasts login code",
         f"Your one-time login code is: {code}\n\nIt expires in 10 minutes.",
     )
+
+
+def send_order_confirmation_email(
+    to: str, invoice_number: str, product: str, amount: float, vat_amount: float
+) -> None:
+    total = amount + vat_amount
+    send_email(
+        to,
+        f"Your LoopCasts order ({invoice_number})",
+        f"Thanks for your order!\n\n"
+        f"Plan: {product}\n"
+        f"Invoice: {invoice_number}\n"
+        f"Amount: {amount:.2f} + {vat_amount:.2f} VAT = {total:.2f}\n\n"
+        "This invoice is unpaid until a matching payment comes in — your plan activates "
+        "automatically once that happens.",
+    )
