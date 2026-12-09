@@ -14,6 +14,17 @@
     },
 
     {
+      "id": "execute-workflow-trigger",
+      "name": "Called via Alert",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 650],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+
+    {
       "id": "get-expiring",
       "name": "Get Expiring Accounts",
       "type": "n8n-nodes-base.httpRequest",
@@ -412,6 +423,16 @@
 
   "connections": {
     "Daily Schedule": {
+      "main": [
+        [
+          { "node": "Get Expiring Accounts", "type": "main", "index": 0 },
+          { "node": "Get Lapsed Accounts", "type": "main", "index": 0 },
+          { "node": "Get Unmatched Payments", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+
+    "Called via Alert": {
       "main": [
         [
           { "node": "Get Expiring Accounts", "type": "main", "index": 0 },

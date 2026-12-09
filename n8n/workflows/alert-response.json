@@ -1,0 +1,63 @@
+{
+  "id": "alert-response-loopcasts",
+  "name": "LoopCasts – Alert Response",
+  "nodes": [
+    {
+      "id": "alert-webhook",
+      "name": "Alert Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "66005e92-4097-4a3d-802b-31a7210b1179",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "alert-response",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "run-subscription-lifecycle",
+      "name": "Run Subscription Lifecycle",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [500, 300],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "subscription-lifecycle-loopcasts",
+          "mode": "list",
+          "cachedResultName": "LoopCasts – Subscription Lifecycle"
+        }
+      }
+    },
+    {
+      "id": "notify-admin-alert",
+      "name": "Email - Alert Triggered Automation",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [760, 300],
+      "parameters": {
+        "fromEmail": "automation@loopcasts.example",
+        "toEmail": "admin@loopcasts.example",
+        "subject": "=LoopCasts: alert triggered an early automation run",
+        "emailFormat": "text",
+        "text": "=A Prometheus alert fired and triggered the subscription-lifecycle workflow immediately instead of waiting for its daily schedule.\n\nAlert payload:\n{{ JSON.stringify($('Alert Webhook').item.json.body, null, 2) }}",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": { "id": "cred-smtp-mailpit", "name": "Mailpit SMTP" }
+      }
+    }
+  ],
+  "connections": {
+    "Alert Webhook": {
+      "main": [[{ "node": "Run Subscription Lifecycle", "type": "main", "index": 0 }]]
+    },
+    "Run Subscription Lifecycle": {
+      "main": [[{ "node": "Email - Alert Triggered Automation", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {}
+}

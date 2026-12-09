@@ -1,0 +1,26 @@
+groups:
+  - name: loopcasts-ops
+    rules:
+      - alert: LoopCastsUnmatchedPaymentsHigh
+        expr: loopcasts_payments_unmatched > 3
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} bank payments still unmatched"
+          description: >-
+            More than 3 payments have gone unmatched for over a minute —
+            trigger the subscription-lifecycle automation now instead of
+            waiting for its daily schedule.
+
+      - alert: LoopCastsAccountsLapsedHigh
+        expr: loopcasts_accounts_lapsed > 20
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} accounts are lapsed and not yet deactivated"
+          description: >-
+            More than 20 accounts are past their grace period — trigger the
+            subscription-lifecycle automation now instead of waiting for its
+            daily schedule.
