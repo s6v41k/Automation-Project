@@ -14,7 +14,9 @@ materials. This repo rebuilds it as a proper product:
   lapsed-account deactivation) — the graded deliverable,
 - an MCP server exposing the same ops operations as AI-callable tools,
 - Prometheus + Grafana observability over both the automation and the
-  underlying business data.
+  underlying business data, plus Alertmanager closing the loop: a metric
+  breach (too many unmatched payments, too many lapsed accounts) triggers
+  the automation on demand instead of just showing up on a dashboard.
 
 ## Running locally
 
@@ -36,6 +38,7 @@ materials. This repo rebuilds it as a proper product:
 | n8n                           | http://localhost:5678                     |
 | MCP server                    | http://localhost:3333/mcp (Streamable HTTP) |
 | Prometheus                    | http://localhost:9090                     |
+| Alertmanager                  | http://localhost:9093                     |
 | Grafana                       | http://localhost:3000 (`admin`/`admin`)   |
 
 To reset everything and reseed from scratch: `scripts/reset_env.sh` (wipes
@@ -44,17 +47,21 @@ all containers/volumes first — destructive, local dev only).
 ## Architecture
 
 ```
-frontend (Vue 3)  --->  backend (FastAPI + MySQL)  <---  n8n workflows
-       |                        ^   ^                         |
-       |                        |   |                         v
-  ops dashboard ----------------+   +---- MCP server      Mailpit (SMTP)
-       |                                       ^
-       v                                       |
-   Prometheus <--- /metrics            AI client (Claude, etc.)
+frontend (Vue 3)  --->  backend (FastAPI + MySQL)  <---  n8n workflows ---> Mailpit (SMTP)
+       |                        ^   ^
+       |                        |   |
+  ops dashboard ----------------+   +---- MCP server <--- AI client (Claude, etc.)
        |
        v
-    Grafana (Ops automation + Business Overview dashboards,
-             the latter querying MySQL directly)
+   Prometheus <--- /metrics
+       |                 \
+       v                  v
+    Grafana           Alertmanager --- alert fires on a threshold breach ---> n8n webhook
+ (Ops automation +                     (runs subscription-lifecycle on demand,
+  Business Overview                     instead of waiting for its daily schedule)
+  dashboards; the
+  latter queries
+  MySQL directly)
 ```
 
 The backend is the single source of truth. n8n, the ops dashboard, and the
@@ -92,6 +99,23 @@ endpoints — they don't duplicate any business logic.
 
 `n8n/workflows/error-workflow.json` emails an admin if the main workflow
 fails (wired up via the workflow's `errorWorkflow` setting).
+
+### Alert-triggered automation
+
+Dashboards only show data; `n8n/workflows/alert-response.json` makes the
+automation *act* on it. Prometheus rules (`monitoring/alerts.yml`) watch
+`loopcasts_payments_unmatched` and `loopcasts_accounts_lapsed`; a breach goes
+to Alertmanager (`monitoring/alertmanager.yml`), which POSTs to this
+workflow's webhook. It runs subscription-lifecycle immediately via an
+**Execute Workflow** node (instead of waiting for the next 08:00 run) and
+emails admin that it did.
+
+Both `subscription-lifecycle-loopcasts` and `alert-response-loopcasts` have
+to be **published** (n8n's "active" toggle) for this to work — a webhook's
+production URL and an Execute Workflow call both refuse an inactive
+workflow. This means subscription-lifecycle's own Daily Schedule trigger is
+now also live: it runs automatically every day, not just when triggered
+manually or by an alert.
 
 ## Testing
 
