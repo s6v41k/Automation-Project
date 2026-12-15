@@ -1,10 +1,56 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 body {
   background-color: var(--color-slate-50);
   color: var(--color-slate-900);
+}
+
+/* Long-form text on the legal pages (Tailwind's typography plugin isn't
+   installed; this is all they need). */
+.legal h2 {
+  margin-top: 2rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--color-slate-900);
+}
+.legal h3 {
+  margin-top: 1.25rem;
+  font-weight: 600;
+  color: var(--color-slate-900);
+}
+.legal p,
+.legal li {
+  margin-top: 0.75rem;
+  line-height: 1.7;
+  color: var(--color-slate-700);
+}
+.legal ul {
+  list-style: disc;
+  padding-left: 1.5rem;
+}
+.legal a {
+  color: var(--color-violet-700);
+  text-decoration: underline;
+}
+.legal table {
+  margin-top: 1rem;
+  width: 100%;
+  font-size: 0.875rem;
+}
+.legal th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--color-slate-900);
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-slate-300);
+}
+.legal td {
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+  color: var(--color-slate-700);
+  border-bottom: 1px solid var(--color-slate-200);
 }

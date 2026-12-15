@@ -3,42 +3,111 @@ import { useAuthStore } from "../stores/auth";
 
 const router = createRouter({
   history: createWebHistory(),
+  // Without this, following a link to a new page keeps the old scroll position.
+  scrollBehavior: (to, from, saved) => saved ?? { top: 0 },
   routes: [
-    { path: "/", name: "catalog", component: () => import("../views/CatalogView.vue") },
+    {
+      path: "/",
+      name: "catalog",
+      component: () => import("../views/CatalogView.vue"),
+      meta: { title: "Courses" },
+    },
     {
       path: "/courses/:id",
       name: "course-detail",
       component: () => import("../views/CourseDetailView.vue"),
       props: true,
+      meta: { title: "Course" },
     },
-    { path: "/login", name: "login", component: () => import("../views/LoginView.vue") },
-    { path: "/register", name: "register", component: () => import("../views/RegisterView.vue") },
+    {
+      path: "/login",
+      name: "login",
+      component: () => import("../views/LoginView.vue"),
+      meta: { title: "Log in" },
+    },
+    {
+      path: "/register",
+      name: "register",
+      component: () => import("../views/RegisterView.vue"),
+      meta: { title: "Sign up" },
+    },
     {
       path: "/verify-email",
       name: "verify-email",
       component: () => import("../views/VerifyEmailView.vue"),
+      meta: { title: "Confirm your email" },
     },
     {
       path: "/forgot-password",
       name: "forgot-password",
       component: () => import("../views/ForgotPasswordView.vue"),
+      meta: { title: "Forgot password" },
     },
     {
       path: "/reset-password",
       name: "reset-password",
       component: () => import("../views/ResetPasswordView.vue"),
+      meta: { title: "Set a new password" },
+    },
+    {
+      path: "/unsubscribe",
+      name: "unsubscribe",
+      component: () => import("../views/UnsubscribeView.vue"),
+      meta: { title: "Unsubscribe" },
     },
     {
       path: "/account",
       name: "account",
       component: () => import("../views/AccountView.vue"),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, title: "My account" },
     },
-    { path: "/admin", name: "admin", component: () => import("../views/AdminView.vue") },
+    {
+      path: "/admin",
+      name: "admin",
+      component: () => import("../views/AdminView.vue"),
+      meta: { title: "Ops dashboard" },
+    },
+    {
+      path: "/terms",
+      name: "terms",
+      component: () => import("../views/legal/TermsView.vue"),
+      meta: { title: "Terms of Service" },
+    },
+    {
+      path: "/privacy",
+      name: "privacy",
+      component: () => import("../views/legal/PrivacyView.vue"),
+      meta: { title: "Privacy Policy" },
+    },
+    {
+      path: "/cookies",
+      name: "cookies",
+      component: () => import("../views/legal/CookiesView.vue"),
+      meta: { title: "Cookie Policy" },
+    },
+    {
+      path: "/refunds",
+      name: "refunds",
+      component: () => import("../views/legal/RefundsView.vue"),
+      meta: { title: "Refund Policy" },
+    },
+    {
+      path: "/subprocessors",
+      name: "subprocessors",
+      component: () => import("../views/legal/SubprocessorsView.vue"),
+      meta: { title: "Subprocessors" },
+    },
+    {
+      path: "/dpa",
+      name: "dpa",
+      component: () => import("../views/legal/DpaView.vue"),
+      meta: { title: "Data Processing Agreement" },
+    },
     {
       path: "/:pathMatch(.*)*",
       name: "not-found",
       component: () => import("../views/NotFoundView.vue"),
+      meta: { title: "Page not found" },
     },
   ],
 });
@@ -48,6 +117,12 @@ router.beforeEach((to) => {
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { name: "login", query: { redirect: to.fullPath } };
   }
+});
+
+// A page title per route: it's what a screen reader announces on navigation
+// and what shows in tabs/history/bookmarks.
+router.afterEach((to) => {
+  document.title = to.meta.title ? `${to.meta.title} · LoopCasts` : "LoopCasts";
 });
 
 export default router;

@@ -1,6 +1,6 @@
 <script setup>
 import { RouterLink } from "vue-router";
-import { formatDuration, formatPrice } from "../utils/format";
+import { formatDuration } from "../utils/format";
 
 defineProps({
   course: { type: Object, required: true },
@@ -22,9 +22,11 @@ defineProps({
       {{ course.title }}
     </h3>
 
+    <!-- No per-course price: courses can't be bought one by one, only through a
+         plan, so a price here would be one nobody can actually pay. -->
     <div class="mt-4 flex items-center justify-between text-sm text-slate-500">
       <span>{{ course.num_videos ?? "—" }} videos &middot; {{ formatDuration(course.total_duration) }}</span>
-      <span class="font-semibold text-slate-900">{{ formatPrice(course.price) }}</span>
+      <span class="font-medium text-slate-700">In every plan</span>
     </div>
   </RouterLink>
 </template>

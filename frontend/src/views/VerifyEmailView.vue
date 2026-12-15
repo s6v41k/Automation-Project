@@ -28,7 +28,7 @@ onMounted(async () => {
 
 <template>
   <div class="mx-auto max-w-sm px-6 py-20 text-center">
-    <p v-if="status === 'verifying'" class="text-slate-400">Verifying…</p>
+    <p v-if="status === 'verifying'" class="text-slate-500">Verifying…</p>
 
     <template v-else-if="status === 'ok'">
       <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Email confirmed</h1>
@@ -43,7 +43,7 @@ onMounted(async () => {
 
     <template v-else>
       <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Link invalid or expired</h1>
-      <p class="mt-2 text-sm text-red-600">{{ error }}</p>
+      <p class="mt-2 text-sm text-red-700">{{ error }}</p>
       <RouterLink to="/register" class="mt-8 block text-sm font-medium text-violet-600 hover:text-violet-700">
         Sign up again
       </RouterLink>

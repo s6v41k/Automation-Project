@@ -6,8 +6,8 @@ export const useBillingStore = defineStore("billing", {
   state: () => ({
     products: [],
     orders: [],
-    loading: false,
-    error: null,
+    // Where to send the bank transfer — null fields until it's configured.
+    paymentInfo: null,
   }),
 
   actions: {
@@ -15,14 +15,31 @@ export const useBillingStore = defineStore("billing", {
       this.products = await apiFetch("/products");
     },
 
+    async fetchPaymentInfo() {
+      this.paymentInfo = await apiFetch("/payment-info");
+    },
+
     async fetchMyOrders() {
       const auth = useAuthStore();
       this.orders = await apiFetch("/orders/me", { token: auth.token });
     },
 
-    async buy(product) {
+    // `acceptTerms` is the checkout consent box; the server refuses the order
+    // without it. Returns the new order so the page can show how to pay it.
+    async buy(product, acceptTerms) {
       const auth = useAuthStore();
-      await apiFetch("/orders", { method: "POST", body: { product }, token: auth.token });
+      const order = await apiFetch("/orders", {
+        method: "POST",
+        body: { product, accept_terms: acceptTerms },
+        token: auth.token,
+      });
+      await this.fetchMyOrders();
+      return order;
+    },
+
+    async cancel(orderId) {
+      const auth = useAuthStore();
+      await apiFetch(`/orders/${orderId}/cancel`, { method: "POST", token: auth.token });
       await this.fetchMyOrders();
     },
   },

@@ -101,7 +101,7 @@ async function match(paymentId, invoiceId) {
           type="password"
           placeholder="••••••••••••••••••••"
           autofocus
-          class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-300 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-100"
+          class="mt-2 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm placeholder:text-slate-500 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-100"
         />
         <button
           type="submit"
@@ -119,7 +119,7 @@ async function match(paymentId, invoiceId) {
           </svg>
         </button>
 
-        <p class="mt-5 text-center text-xs text-slate-400">
+        <p class="mt-5 text-center text-xs text-slate-500">
           Same value as <code class="rounded bg-slate-100 px-1 py-0.5">INTERNAL_API_KEY</code> in
           <code class="rounded bg-slate-100 px-1 py-0.5">.env</code> — the key n8n already uses.
         </p>
@@ -127,15 +127,15 @@ async function match(paymentId, invoiceId) {
     </div>
 
     <template v-else>
-      <p v-if="ops.loading" class="mt-12 text-slate-400">Loading…</p>
-      <p v-else-if="ops.error" class="mt-12 text-red-600">{{ ops.error }}</p>
+      <p v-if="ops.loading" class="mt-12 text-slate-500">Loading…</p>
+      <p v-else-if="ops.error" class="mt-12 text-red-700">{{ ops.error }}</p>
 
       <div v-else class="mt-10 space-y-12">
         <!-- expiring -->
         <section>
           <h2 class="text-lg font-semibold text-slate-900">
             Expiring soon
-            <span class="ml-1 text-sm font-normal text-slate-400">({{ ops.expiring.length }})</span>
+            <span class="ml-1 text-sm font-normal text-slate-500">({{ ops.expiring.length }})</span>
           </h2>
           <p class="mt-1 text-sm text-slate-500">Within 30 days — n8n already emails these daily.</p>
           <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -154,7 +154,7 @@ async function match(paymentId, invoiceId) {
                   <td class="px-4 py-2">{{ a.end_date }}</td>
                 </tr>
                 <tr v-if="ops.expiring.length === 0">
-                  <td class="px-4 py-3 text-slate-400" colspan="3">Nothing expiring soon.</td>
+                  <td class="px-4 py-3 text-slate-500" colspan="3">Nothing expiring soon.</td>
                 </tr>
               </tbody>
             </table>
@@ -165,7 +165,7 @@ async function match(paymentId, invoiceId) {
         <section>
           <h2 class="text-lg font-semibold text-slate-900">
             Lapsed, not yet deactivated
-            <span class="ml-1 text-sm font-normal text-slate-400">({{ ops.lapsed.length }})</span>
+            <span class="ml-1 text-sm font-normal text-slate-500">({{ ops.lapsed.length }})</span>
           </h2>
           <p class="mt-1 text-sm text-slate-500">
             Past the grace period — n8n deactivates these daily. Deactivate manually if needed.
@@ -197,7 +197,7 @@ async function match(paymentId, invoiceId) {
                   </td>
                 </tr>
                 <tr v-if="ops.lapsed.length === 0">
-                  <td class="px-4 py-3 text-slate-400" colspan="4">Nothing lapsed.</td>
+                  <td class="px-4 py-3 text-slate-500" colspan="4">Nothing lapsed.</td>
                 </tr>
               </tbody>
             </table>
@@ -208,7 +208,7 @@ async function match(paymentId, invoiceId) {
         <section>
           <h2 class="text-lg font-semibold text-slate-900">
             Unmatched payments
-            <span class="ml-1 text-sm font-normal text-slate-400">({{ ops.unmatched.length }})</span>
+            <span class="ml-1 text-sm font-normal text-slate-500">({{ ops.unmatched.length }})</span>
           </h2>
           <p class="mt-1 text-sm text-slate-500">
             n8n tries to auto-match these with AI; anything it isn't confident about ends up here too.
@@ -243,8 +243,8 @@ async function match(paymentId, invoiceId) {
                   </tr>
                   <tr v-if="expandedPaymentId === p.id">
                     <td colspan="5" class="bg-slate-50 px-4 py-3">
-                      <p v-if="!ops.candidatesByPayment[p.id]" class="text-slate-400">Loading…</p>
-                      <p v-else-if="ops.candidatesByPayment[p.id].length === 0" class="text-slate-400">
+                      <p v-if="!ops.candidatesByPayment[p.id]" class="text-slate-500">Loading…</p>
+                      <p v-else-if="ops.candidatesByPayment[p.id].length === 0" class="text-slate-500">
                         No candidate invoices in range.
                       </p>
                       <ul v-else class="space-y-2">
@@ -256,7 +256,7 @@ async function match(paymentId, invoiceId) {
                           <span>
                             <span class="font-medium">{{ c.invoice_number }}</span>
                             · {{ c.invoice_date }} · €{{ c.amount }}
-                            <span class="text-slate-400">({{ c.status }})</span>
+                            <span class="text-slate-500">({{ c.status }})</span>
                           </span>
                           <button
                             type="button"
@@ -272,7 +272,7 @@ async function match(paymentId, invoiceId) {
                   </tr>
                 </template>
                 <tr v-if="ops.unmatched.length === 0">
-                  <td class="px-4 py-3 text-slate-400" colspan="5">Nothing unmatched.</td>
+                  <td class="px-4 py-3 text-slate-500" colspan="5">Nothing unmatched.</td>
                 </tr>
               </tbody>
             </table>

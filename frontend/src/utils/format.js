@@ -7,6 +7,13 @@ export function formatDuration(minutes) {
   return `${h}h ${m}m`;
 }
 
+// "30 days" / "1 year" / null (a one-off purchase has no period).
+export function formatAccessPeriod(days) {
+  if (days == null) return null;
+  if (days === 365) return "1 year";
+  return `${days} days`;
+}
+
 export function formatPrice(price) {
   if (price == null) return "—";
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR" }).format(price);

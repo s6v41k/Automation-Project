@@ -73,6 +73,13 @@ async function resendCode() {
     <template v-if="step === 'password'">
       <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Log in</h1>
       <p class="mt-2 text-sm text-slate-500">Access your LoopCasts member area.</p>
+      <p
+        v-if="route.query.expired"
+        role="status"
+        class="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+      >
+        Your session ended. Please log in again.
+      </p>
 
       <form class="mt-8 space-y-4" @submit.prevent="submitPassword">
         <div>
@@ -83,7 +90,7 @@ async function resendCode() {
             type="email"
             required
             autocomplete="email"
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm focus:border-violet-600 focus:outline-none focus:ring-1 focus:ring-violet-500"
           />
         </div>
         <div>
@@ -99,20 +106,20 @@ async function resendCode() {
             type="password"
             required
             autocomplete="current-password"
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm focus:border-violet-600 focus:outline-none focus:ring-1 focus:ring-violet-500"
           />
         </div>
 
-        <p v-if="error" class="text-sm text-red-600">{{ error }}</p>
+        <p v-if="error" role="alert" class="text-sm text-red-700">{{ error }}</p>
         <button
           v-if="needsVerification && !resent"
           type="button"
-          class="text-sm font-medium text-violet-600 hover:text-violet-700"
+          class="text-sm font-medium text-violet-700 underline hover:text-violet-800"
           @click="resendVerification"
         >
           Resend verification email
         </button>
-        <p v-if="resent" class="text-sm text-emerald-600">
+        <p v-if="resent" role="status" class="text-sm text-emerald-700">
           If that account exists, a new verification email is on its way.
         </p>
 
@@ -151,11 +158,11 @@ async function resendCode() {
             maxlength="6"
             required
             placeholder="123456"
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-center text-lg tracking-[0.3em] focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-center text-lg tracking-[0.3em] focus:border-violet-600 focus:outline-none focus:ring-1 focus:ring-violet-500"
           />
         </div>
 
-        <p v-if="error" class="text-sm text-red-600">{{ error }}</p>
+        <p v-if="error" class="text-sm text-red-700">{{ error }}</p>
 
         <button
           type="submit"

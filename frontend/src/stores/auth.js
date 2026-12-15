@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { apiFetch } from "../api/client";
+import { apiDownload, apiFetch } from "../api/client";
 
 // sessionStorage, not localStorage: the token is gone as soon as the tab
 // closes, which shrinks the window an XSS payload has to exfiltrate it in
@@ -18,6 +18,11 @@ export const useAuthStore = defineStore("auth", {
   },
 
   actions: {
+    _setToken(token) {
+      this.token = token;
+      sessionStorage.setItem(STORAGE_KEY, token);
+    },
+
     // Step 1: password check. Never returns a token directly — a successful
     // call means an OTP email was sent; finish with verifyOtp().
     async login(email, password) {
@@ -29,13 +34,17 @@ export const useAuthStore = defineStore("auth", {
         method: "POST",
         body: { email, code },
       });
-      this.token = access_token;
-      sessionStorage.setItem(STORAGE_KEY, access_token);
+      this._setToken(access_token);
       await this.fetchMe();
     },
 
-    async register(email, password) {
-      await apiFetch("/auth/register", { method: "POST", body: { email, password } });
+    // The server also requires acceptTerms === true; the checkbox in the form
+    // is a convenience, not the enforcement.
+    async register(email, password, acceptTerms) {
+      await apiFetch("/auth/register", {
+        method: "POST",
+        body: { email, password, accept_terms: acceptTerms },
+      });
     },
 
     async verifyEmail(token) {
@@ -62,11 +71,37 @@ export const useAuthStore = defineStore("auth", {
     },
 
     async changePassword(currentPassword, newPassword) {
-      await apiFetch("/auth/change-password", {
+      // Changing the password ends every other session; the server hands back
+      // a fresh token so this one carries on.
+      const { access_token } = await apiFetch("/auth/change-password", {
         method: "POST",
         token: this.token,
         body: { current_password: currentPassword, new_password: newPassword },
       });
+      this._setToken(access_token);
+    },
+
+    async setReminderEmails(enabled) {
+      this.user = await apiFetch("/me/preferences", {
+        method: "PATCH",
+        token: this.token,
+        body: { email_reminders: enabled },
+      });
+    },
+
+    // Resolves to { blob, filename } — the page turns it into a download.
+    downloadMyData() {
+      return apiDownload("/me/export", { token: this.token });
+    },
+
+    async deleteAccount(password) {
+      await apiFetch("/me/delete", { method: "POST", token: this.token, body: { password } });
+      this.logout();
+    },
+
+    // Public (the link in a reminder email is the credential), so no auth token.
+    async unsubscribe(token) {
+      await apiFetch("/unsubscribe", { method: "POST", body: { token } });
     },
 
     logout() {
