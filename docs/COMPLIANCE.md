@@ -1,0 +1,95 @@
+# Launch-readiness checklist: what's done, and what still needs a person
+
+Status as of 2026-12-15. "Done" means it's in the code and was tested; the last section lists what code
+**can't** do for us.
+
+## The checklist
+
+| Item | Status | Where / how |
+|---|---|---|
+| Privacy Policy | Done | `/privacy`. Written from what the app actually stores and sends (data table with legal basis and retention, the Google Gemini disclosure, rights, the payment-matching automation, security measures). |
+| Terms of Service | Done | `/terms`. |
+| Refund Policy | Done | `/refunds`: 14-day withdrawal for consumers, proportional refund once access has started, mistaken payments refunded in full. |
+| Cookie Policy | Done | `/cookies`. We set **no cookies**; it lists the three browser-storage keys we use. |
+| Cookie consent banner | Done, as an **information notice** | `ConsentBanner.vue`. Everything we store is strictly necessary, so no consent is legally required and a fake "accept/reject" choice would be theatre. It says what we use, links the policy, and remembers it was seen. If analytics are ever added, they must stay off until the user opts in. |
+| Trackers before consent | Fixed | There was exactly one: Google Fonts, loaded on every page view (visitor IP to Google before any consent). Replaced by the self-hosted Inter font. Served HTML now makes zero third-party requests. |
+| Tick box to accept the TOS | Done | Signup: required, **unticked by default**, links open the documents. Enforced **server-side** (`accept_terms` is a required field), and the accepted version + timestamp are stored on the user. Checkout has its own consent box, stored on the order. |
+| Check form consents | Done | No pre-ticked boxes. No marketing opt-in is collected because we send no marketing. Checkout consent also covers the "start access immediately" request that the 14-day withdrawal rules need. |
+| Collect only needed data | Done | Signup asks for email + password only — no name, phone or address. |
+| User data export | Done | Account page → "Download my data" (`GET /me/export`): account, consent records, every order/invoice/payment tied to the email, including historical orders. |
+| User data deletion | Done | Account page → "Delete my account" (`POST /me/delete`, password required). Erases the account and its security tokens, signs it out, emails a confirmation. **Invoices/orders are kept, detached from the account** — accounting law requires it and the Privacy Policy says so. |
+| Disclose auto-renewal | Done — there isn't any | Plans don't renew; nothing is ever charged automatically. Stated in the Terms (§5), on every plan card, in the order review, the order email and the reminder email. |
+| Inline user cancellation | Done | Unpaid orders can be cancelled in "Purchase history" (invoice → `cancelled`, never a payment-match candidate). There's no subscription to cancel; deleting the account is inline too, not hidden. |
+| Add "Unsubscribe" to emails | Done | The renewal-reminder email carries a one-click link (a POST on a confirm page, so mail scanners can't unsubscribe anyone); also a switch in the account page. Login codes, invoices and security notices are transactional and deliberately always sent. |
+| Publish subprocessors | Done | `/subprocessors` (data-driven from `frontend/src/config/company.js`). |
+| DPA for business users | Done (draft) | `/dpa`, incorporated into the Terms for team licences. |
+| Cap liability in the TOS | Done | Terms §10: capped at fees paid in the prior 12 months; no cap where the law forbids one (intent, fraud, death/injury, consumer rights). |
+| Real uptime SLA | Deliberately **none** | Terms §9 promises best effort only. An SLA has to be one we can measure and honour; we have no production deployment to measure. If you want one: add an external uptime probe, then commit to the number it supports. |
+| Do not claim false SOC 2 | Done | No such claim anywhere; Privacy §8 says outright that we hold no SOC 2/ISO 27001. |
+| No unsupported claims | Fixed | Removed "taught by people who build this stuff for a living" (unverifiable) from the home page. No certifications, customer counts, awards or performance claims exist. |
+| No fake reviews | Done | None exist. |
+| Do not use customer logos without permission | N/A | No logos of anyone appear in the app. |
+| Remove dark patterns / No hidden fees | Fixed | See below. |
+| Unlicensed images and fonts | Done | No images at all; font is Inter under the SIL OFL, self-hosted; favicon drawn for the project. |
+| Check package licences / audit third-party SDKs | Done | `docs/THIRD_PARTY_LICENSES.md`. The frontend has no third-party SDKs. The only outside party that receives personal data is Google (Gemini, server-side), disclosed. Found and fixed real CVEs in the process; CI now audits dependencies. |
+| Alt text | Done (no raster images) | Decorative icons are `aria-hidden`; the favicon is labelled. Every form control has a real label (several had placeholders only). Also added: skip-to-content link, per-page `<title>`s, named landmarks, `role="alert"/"status"` on messages. |
+| Fix colour contrast | Done, measured | WCAG ratios computed from the actual Tailwind v4 palette. Fixed: `slate-400` text (2.63:1) and `slate-300` placeholder (1.48:1) → `slate-500` (4.77:1); `emerald-600` text (3.67:1) → `emerald-700` (5.37:1); input borders `slate-300` (1.48:1, needs 3:1) → `slate-500`. |
+
+### Dark patterns and hidden fees: what changed
+
+- **Prices:** plan cards and the order review now show net + VAT = total, the same numbers that end
+  up on the invoice (before, "€15" turned into €18.15 later).
+- **Course pages showed a price (€39–49) that nobody could pay** — courses can only be had through a
+  plan. Replaced with "In every plan".
+- "Subscribe to unlock" → "Choose a plan" (nothing is a subscription). The order button says what it
+  is: "Order with obligation to pay". No pre-ticked boxes, no countdowns, no upsell.
+- Delete and cancel are as easy to find as buy.
+
+## Login, registration and verification — hardened
+
+These had gaps that would hurt in production; all fixed and covered by tests (94 total):
+
+- **Password policy was client-side only.** Now enforced by the server (8–72 bytes; bcrypt silently
+  ignores everything past 72), plus a small deny-list of the worst passwords.
+- **Registration leaked which emails have accounts** (409 "already registered"). Now identical either
+  way; the real owner is emailed instead.
+- **Unknown-email logins were faster than wrong-password ones** (a timing oracle). Equalised.
+- **Rate limits locked out legitimate users and missed the attacker.** They now count only failures and
+  reset on success; there's an extra per-IP limit and a cap on login-code emails.
+- **A stolen session survived a password reset.** Every token now carries a version that's bumped on
+  password change/reset, so old sessions die immediately. (Changing your password keeps *this* session.)
+- **Lapsed accounts couldn't log in** — so a customer whose plan ended could never log in to renew. They
+  can now (`active` only gates content).
+- Only the newest verification link / reset link / login code works; resetting a password also verifies
+  the address; emails are case-normalised; the long-lived unsubscribe token can't be used as a login token;
+  an SMTP outage no longer becomes a 500; the API refuses to start with a weak `JWT_SECRET` /
+  `INTERNAL_API_KEY`; CORS comes from config instead of a hardcoded localhost; the frontend now sends an
+  expired session back to the login page instead of showing raw errors.
+
+## What code can't do — needs a person before launch
+
+1. **A lawyer must review all six legal documents.** They're careful drafts written to match the app,
+   not legal advice. The jurisdiction (Belgian law, Ghent courts), 16+ age limit, 14-day refund mechanics,
+   the 48-hour breach-notice promise in the DPA and the 12-month liability cap are my assumptions.
+2. **Fill in the company details** in `frontend/src/config/company.js` (address, enterprise number, VAT
+   number). They're deliberately empty — I won't invent registration numbers — and the pages simply
+   omit them until set. Also the real support/privacy mailboxes (`*.example` today).
+3. **Replace the example IBAN** (`PAYMENT_IBAN` in `.env`) with the company's real account.
+4. **The legal text makes promises the production deployment must keep:** HTTPS everywhere (DPA §5);
+   server logs kept ≤ 30 days (Privacy §2); a real SMTP provider (Mailpit is a dev catcher); hosting and
+   email providers added to `/subprocessors`.
+5. **Google Gemini:** as I understand Google's terms, content sent through the *free* Gemini API tier may be
+   used to improve Google's products. Payment data (payer names!) shouldn't go through that. Use a paid
+   tier or Vertex AI with a data-processing agreement — **verify the current terms** — before real
+   customer data flows.
+6. **n8n's licence** (Sustainable Use, not open source) needs a yes from the client; see
+   `THIRD_PARTY_LICENSES.md`.
+7. **Existing customers from the historical export never accepted these terms** (`terms_accepted_at` is
+   empty for them). Notify them, or add a re-acceptance step.
+8. Production hardening not yet done: Grafana anonymous access and default admin password, `/metrics` and
+   `/docs` open to the world, rate limiting by IP behind a reverse proxy (needs trusted-proxy headers),
+   in-memory rate limiter (needs Redis once there's more than one process), no backups, no migration tool
+   (`backend/schema_changes.sql` records the manual changes), and `/admin` + the MCP server are protected
+   by one shared key with no per-person login or audit log.
+9. **Not verified in a browser or with assistive technology.** Contrast is measured; labels, landmarks and
+   ARIA were done by reading the code. Run axe/Lighthouse and a quick keyboard + screen-reader pass.

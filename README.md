@@ -20,9 +20,11 @@ materials. This repo rebuilds it as a proper product:
 
 ## Running locally
 
-1. `cp .env.example .env` and fill in real values (SMTP/mail settings can
-   stay as-is — Mailpit catches everything in dev, no real email is ever
-   sent).
+1. `cp .env.example .env` and fill in real values. `JWT_SECRET` must be at
+   least 32 characters and `INTERNAL_API_KEY` at least 16 (the API refuses to
+   start otherwise) — `openssl rand -hex 32` makes a good one. SMTP/mail
+   settings can stay as-is: Mailpit catches everything in dev, no real email
+   is ever sent. `PAYMENT_IBAN` is an example account; replace it.
 2. `docker compose up -d --build`
 3. `scripts/seed_db.sh` to load real sample data from `starting-point/`
    (~1900 users, so this takes a few minutes — it's hashing every password
@@ -70,16 +72,26 @@ endpoints — they don't duplicate any business logic.
 
 ## What's in the backend
 
-- **Auth**: register (email verification required before first login),
-  two-factor login (password, then a one-time code emailed separately),
-  forgot/reset password, change password, resend verification/OTP, basic
-  in-memory rate limiting on all of the above.
+- **Auth**: register (terms acceptance required and recorded; email
+  verification required before first login), two-factor login (password,
+  then a one-time code emailed separately), forgot/reset password, change
+  password, resend verification/OTP. Server-side password policy;
+  registration and login don't reveal which emails have accounts; rate
+  limits count failures only; changing/resetting a password ends every other
+  session. Lapsed accounts can still log in (to renew, export or delete).
+- **Your data**: `GET /me/export` (everything we hold, as JSON),
+  `POST /me/delete` (erases the account; invoices are kept, detached, as
+  accounting law requires), reminder-email preference and a one-click
+  unsubscribe link.
 - **Catalog**: courses, course detail.
 - **Checkout**: fixed-price plans (`single`/`monthly`/`yearly`/`team`, priced
-  from the original historical order data) — buying creates an order and an
-  unpaid invoice and emails a confirmation. A payment matched to that invoice
-  (by n8n, a human on the ops dashboard, or an AI client via MCP) activates
-  the account and extends its `end_date`.
+  from the original historical order data), shown as net + VAT = total.
+  Ordering needs an explicit consent tick (recorded), creates an order and an
+  unpaid invoice, and emails the bank-transfer details with the invoice number
+  as the payment reference. Plans **never renew automatically**; an unpaid
+  order can be cancelled. A payment matched to the invoice (by n8n, a human
+  on the ops dashboard, or an AI client via MCP) activates the account and
+  extends its `end_date`.
 - **Internal ops API** (`/internal/*`, protected by a shared `x-internal-key`
   header): expiring/lapsed accounts, deactivate/reactivate, unmatched
   payments and their invoice candidates, payment matching. This is what the
@@ -117,20 +129,36 @@ workflow. This means subscription-lifecycle's own Daily Schedule trigger is
 now also live: it runs automatically every day, not just when triggered
 manually or by an alert.
 
+## Compliance and launch readiness
+
+The app ships with the pages and mechanics a real launch needs: Terms,
+Privacy, Cookie and Refund policies, a Data Processing Agreement for team
+licences, a subprocessor list, consent tick-boxes, data export/deletion,
+unsubscribe, accessibility fixes and a dependency/licence audit.
+
+- [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md) — every checklist item, what was
+  done and where, plus **what still needs a person** (legal review of the
+  documents, real company details, production hardening).
+- [`docs/THIRD_PARTY_LICENSES.md`](docs/THIRD_PARTY_LICENSES.md) — licences of
+  everything we ship and run, and the vulnerabilities the audit found and
+  fixed.
+
 ## Testing
 
 - Backend: `docker compose exec api pytest` (runs against an isolated
   sqlite database, not the real MySQL one — see `backend/tests/conftest.py`).
 - Frontend: `docker compose exec web npm run lint && npm run build`.
-- CI (`.github/workflows/ci.yml`) runs both on every PR.
+- CI (`.github/workflows/ci.yml`) runs ruff + pytest + `pip-audit`, the
+  frontend lint/build + `npm audit`, and the MCP server's checks, on every
+  push to `main` and every PR.
 
 ## Known simplifications
 
 - Rate limiting is in-memory per-process — fine for this single-container
   dev deployment, would need a shared store (Redis) for anything else.
 - No migration tool (Alembic etc.) — schema changes after the initial
-  `Base.metadata.create_all()` were applied by hand (see git history for the
-  exact `ALTER TABLE` statements run against the dev database).
+  `Base.metadata.create_all()` were applied by hand and are recorded in
+  `backend/schema_changes.sql`.
 - The MCP server and the ops dashboard don't have their own auth beyond a
   shared key — acceptable for local dev, not for exposing either publicly.
 
