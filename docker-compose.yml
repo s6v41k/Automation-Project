@@ -33,6 +33,8 @@ services:
       SMTP_PORT: ${SMTP_PORT}
       MAIL_FROM: ${MAIL_FROM}
       FRONTEND_URL: ${FRONTEND_URL}
+      PAYMENT_IBAN: ${PAYMENT_IBAN}
+      PAYMENT_BENEFICIARY: ${PAYMENT_BENEFICIARY}
     ports:
       - "8000:8000"
     volumes:

@@ -1,7 +1,10 @@
+import logging
 import secrets
+import smtplib
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import (
@@ -10,22 +13,32 @@ from app.config import (
     LOGIN_OTP_MINUTES,
     PASSWORD_RESET_TOKEN_MINUTES,
     RATE_LIMIT_LOGIN,
+    RATE_LIMIT_LOGIN_IP,
     RATE_LIMIT_OTP,
+    RATE_LIMIT_OTP_SEND,
     RATE_LIMIT_PASSWORD_RESET_REQUEST,
     RATE_LIMIT_REGISTER,
     RATE_LIMIT_RESEND_VERIFICATION,
     RATE_LIMIT_RESET_PASSWORD,
+    TERMS_VERSION,
 )
 from app.database import get_db
 from app.deps import get_current_user
 from app.email import (
+    send_account_exists_email,
     send_login_otp_email,
     send_password_changed_email,
     send_password_reset_email,
+    send_safely,
     send_verification_email,
 )
 from app.models import AuthToken, AuthTokenPurpose, User, utcnow_naive
-from app.rate_limit import check_rate_limit
+from app.rate_limit import (
+    check_rate_limit,
+    clear_attempts,
+    ensure_not_limited,
+    record_attempt,
+)
 from app.schemas import (
     ChangePasswordRequest,
     LoginRequest,
@@ -41,10 +54,24 @@ from app.schemas import (
 )
 from app.security import create_access_token, hash_password, verify_password
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth")
 
 
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _revoke_unused_tokens(db: Session, user_id: int, purpose: AuthTokenPurpose) -> None:
+    db.query(AuthToken).filter(
+        AuthToken.user_id == user_id, AuthToken.purpose == purpose, AuthToken.used.is_(False)
+    ).update({"used": True})
+
+
 def _issue_token(db: Session, user: User, purpose: AuthTokenPurpose, minutes: int, *, numeric: bool = False) -> str:
+    # Only the newest link/code works: asking for a new one (resend) kills the
+    # old one, so a stale email can't be used later.
+    _revoke_unused_tokens(db, user.id, purpose)
     value = f"{secrets.randbelow(1_000_000):06d}" if numeric else secrets.token_hex(32)
     db.add(
         AuthToken(
@@ -76,11 +103,19 @@ def _consume_token(
 
 @router.post("/register", response_model=StatusResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
-    client_ip = request.client.host if request.client else "unknown"
-    check_rate_limit(f"register:{client_ip}", *RATE_LIMIT_REGISTER)
+    check_rate_limit(f"register:{_client_ip(request)}", *RATE_LIMIT_REGISTER)
 
-    if db.query(User).filter(User.email == payload.email).first():
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
+    existing = db.query(User).filter(User.email == payload.email).first()
+    if existing:
+        # Same response as a brand-new signup, so this endpoint can't be used
+        # to find out who has an account. The owner of the address gets told
+        # by email instead (or, if they never confirmed, a fresh link).
+        if not existing.email_verified:
+            token = _issue_token(db, existing, AuthTokenPurpose.verify_email, EMAIL_VERIFICATION_TOKEN_MINUTES)
+            send_safely(send_verification_email, existing.email, token, FRONTEND_URL)
+        else:
+            send_safely(send_account_exists_email, existing.email, FRONTEND_URL)
+        return StatusResponse()
 
     user = User(
         email=payload.email,
@@ -90,13 +125,20 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
         end_date=None,
         active=True,
         email_verified=False,
+        terms_accepted_at=utcnow_naive(),
+        terms_version=TERMS_VERSION,
     )
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Two signups for the same address raced past the check above.
+        db.rollback()
+        return StatusResponse()
     db.refresh(user)
 
     token = _issue_token(db, user, AuthTokenPurpose.verify_email, EMAIL_VERIFICATION_TOKEN_MINUTES)
-    send_verification_email(user.email, token, FRONTEND_URL)
+    send_safely(send_verification_email, user.email, token, FRONTEND_URL)
     return StatusResponse()
 
 
@@ -118,38 +160,59 @@ def resend_verification(payload: ResendVerificationRequest, db: Session = Depend
     user = db.query(User).filter(User.email == payload.email).first()
     if user and not user.email_verified:
         token = _issue_token(db, user, AuthTokenPurpose.verify_email, EMAIL_VERIFICATION_TOKEN_MINUTES)
-        send_verification_email(user.email, token, FRONTEND_URL)
+        send_safely(send_verification_email, user.email, token, FRONTEND_URL)
     # Always 200 — same no-enumeration reasoning as request-password-reset.
     return StatusResponse()
 
 
 @router.post("/login", response_model=LoginStepResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    check_rate_limit(f"login:{payload.email}", *RATE_LIMIT_LOGIN)
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    ip = _client_ip(request)
+    email_key, ip_key = f"login:{payload.email}", f"login-ip:{ip}"
+    # Only *failed* attempts count towards these limits, so someone logging in
+    # (or asking for a fresh code) a few times in a row is never locked out.
+    ensure_not_limited(email_key, *RATE_LIMIT_LOGIN)
+    ensure_not_limited(ip_key, *RATE_LIMIT_LOGIN_IP)
 
     user = db.query(User).filter(User.email == payload.email).first()
-    if not user or not user.active or not verify_password(payload.password, user.password_hash):
+    # verify_password still does a full bcrypt check when there's no such user,
+    # so unknown-email and wrong-password take the same time.
+    if not verify_password(payload.password, user.password_hash if user else None):
+        record_attempt(email_key, RATE_LIMIT_LOGIN[1])
+        record_attempt(ip_key, RATE_LIMIT_LOGIN_IP[1])
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
+    clear_attempts(email_key)
+
+    # Lapsed (active=False) accounts can still log in: they need to, to renew,
+    # export their data, or delete the account. `active` only gates content.
     if not user.email_verified:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Verify your email before logging in")
 
+    check_rate_limit(f"otp-send:{user.email}", *RATE_LIMIT_OTP_SEND)
     code = _issue_token(db, user, AuthTokenPurpose.login_otp, LOGIN_OTP_MINUTES, numeric=True)
-    send_login_otp_email(user.email, code)
+    try:
+        send_login_otp_email(user.email, code)
+    except (smtplib.SMTPException, OSError):
+        logger.exception("Could not send login code")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="We couldn't send your login code. Please try again in a moment.",
+        ) from None
     return LoginStepResponse()
 
 
 @router.post("/verify-otp", response_model=TokenResponse)
 def verify_otp(payload: VerifyOtpRequest, db: Session = Depends(get_db)):
-    check_rate_limit(f"verify-otp:{payload.email}", *RATE_LIMIT_OTP)
+    key = f"verify-otp:{payload.email}"
+    ensure_not_limited(key, *RATE_LIMIT_OTP)
 
     user = db.query(User).filter(User.email == payload.email).first()
-    if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid code")
-    record = _consume_token(db, AuthTokenPurpose.login_otp, payload.code, user_id=user.id)
+    record = _consume_token(db, AuthTokenPurpose.login_otp, payload.code, user_id=user.id) if user else None
     if not record:
+        record_attempt(key, RATE_LIMIT_OTP[1])
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired code")
-    token = create_access_token(subject=str(user.id))
-    return TokenResponse(access_token=token)
+    clear_attempts(key)
+    return TokenResponse(access_token=create_access_token(str(user.id), user.token_version))
 
 
 @router.post("/request-password-reset", response_model=StatusResponse)
@@ -159,7 +222,7 @@ def request_password_reset(payload: RequestPasswordResetRequest, db: Session = D
     user = db.query(User).filter(User.email == payload.email).first()
     if user:
         token = _issue_token(db, user, AuthTokenPurpose.reset_password, PASSWORD_RESET_TOKEN_MINUTES)
-        send_password_reset_email(user.email, token, FRONTEND_URL)
+        send_safely(send_password_reset_email, user.email, token, FRONTEND_URL)
     # Always 200 regardless of whether the email exists, so this endpoint
     # can't be used to enumerate registered addresses.
     return StatusResponse()
@@ -174,20 +237,33 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired token")
     user = db.query(User).filter(User.id == record.user_id).first()
     user.password_hash = hash_password(payload.new_password)
+    # Being able to open the reset link proves control of the mailbox — which
+    # is all email verification asks for.
+    user.email_verified = True
+    # Log out every existing session: if the old password (or a session token)
+    # was compromised, resetting it must actually shut that attacker out.
+    user.token_version += 1
     db.commit()
-    send_password_changed_email(user.email)
+    send_safely(send_password_changed_email, user.email)
     return StatusResponse()
 
 
-@router.post("/change-password", response_model=StatusResponse)
+@router.post("/change-password", response_model=TokenResponse)
 def change_password(
     payload: ChangePasswordRequest,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    key = f"change-password:{user.id}"
+    ensure_not_limited(key, *RATE_LIMIT_LOGIN)
     if not verify_password(payload.current_password, user.password_hash):
+        record_attempt(key, RATE_LIMIT_LOGIN[1])
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Current password is incorrect")
+    clear_attempts(key)
+
     user.password_hash = hash_password(payload.new_password)
+    user.token_version += 1  # logs out every *other* session
     db.commit()
-    send_password_changed_email(user.email)
-    return StatusResponse()
+    send_safely(send_password_changed_email, user.email)
+    # Hand back a token under the new version so this session carries on.
+    return TokenResponse(access_token=create_access_token(str(user.id), user.token_version))

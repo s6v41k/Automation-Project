@@ -1,10 +1,26 @@
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, field_validator, model_validator
+
+from app.security import validate_password_policy
 
 
-class LoginRequest(BaseModel):
+class _EmailIn(BaseModel):
+    """Lowercases/strips emails on the way in. MySQL's default collation
+    already compares case-insensitively, but sqlite (tests) and anything we
+    do in Python (rate-limit keys) don't — normalise once, at the boundary."""
+
     email: EmailStr
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _normalise_email(cls, v):
+        return v.strip().lower() if isinstance(v, str) else v
+
+
+class LoginRequest(_EmailIn):
+    # No password-policy check here: login must accept whatever the account
+    # already has, including passwords set before the policy existed.
     password: str
 
 
@@ -14,8 +30,7 @@ class LoginStepResponse(BaseModel):
     otp_required: bool = True
 
 
-class VerifyOtpRequest(BaseModel):
-    email: EmailStr
+class VerifyOtpRequest(_EmailIn):
     code: str
 
 
@@ -24,44 +39,103 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
 
 
-class RegisterRequest(BaseModel):
-    email: EmailStr
+class RegisterRequest(_EmailIn):
     password: str
+    # Must be an explicit true: enforced here (not just a disabled button in
+    # the UI) because the API is callable without the UI. Required (no
+    # default) — pydantic doesn't run validators on defaults, so a default of
+    # False would let a request that omits the field straight through.
+    accept_terms: bool
+
+    @field_validator("password")
+    @classmethod
+    def _password_policy(cls, v):
+        return validate_password_policy(v)
+
+    @field_validator("accept_terms")
+    @classmethod
+    def _terms_required(cls, v):
+        if v is not True:
+            raise ValueError("You must accept the Terms of Service and Privacy Policy to sign up")
+        return v
+
+    @model_validator(mode="after")
+    def _password_not_email(self):
+        if self.password.lower() == self.email:
+            raise ValueError("Password must not be your email address")
+        return self
 
 
 class VerifyEmailRequest(BaseModel):
     token: str
 
 
-class RequestPasswordResetRequest(BaseModel):
-    email: EmailStr
+class RequestPasswordResetRequest(_EmailIn):
+    pass
 
 
 class ResetPasswordRequest(BaseModel):
     token: str
     new_password: str
 
+    @field_validator("new_password")
+    @classmethod
+    def _password_policy(cls, v):
+        return validate_password_policy(v)
+
 
 class StatusResponse(BaseModel):
     status: str = "ok"
 
 
-class ResendVerificationRequest(BaseModel):
-    email: EmailStr
+class ResendVerificationRequest(_EmailIn):
+    pass
 
 
 class ChangePasswordRequest(BaseModel):
     current_password: str
     new_password: str
 
+    @field_validator("new_password")
+    @classmethod
+    def _password_policy(cls, v):
+        return validate_password_policy(v)
+
+
+class UnsubscribeRequest(BaseModel):
+    token: str
+
+
+class PreferencesRequest(BaseModel):
+    email_reminders: bool
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str
+
 
 class ProductOut(BaseModel):
     product: str
-    price: float
+    price: float  # excl. VAT
+    vat_amount: float
+    total: float  # incl. VAT — what the customer actually pays
+    # How long access lasts after payment; None = one-off purchase, no expiry.
+    duration_days: int | None
 
 
 class CreateOrderRequest(BaseModel):
     product: str
+    # "I agree to the Terms and ask for immediate access" — see the Refund
+    # Policy for what that means for the 14-day withdrawal right. Required
+    # (no default) for the same reason as RegisterRequest.accept_terms.
+    accept_terms: bool
+
+    @field_validator("accept_terms")
+    @classmethod
+    def _terms_required(cls, v):
+        if v is not True:
+            raise ValueError("You must accept the Terms of Service to place an order")
+        return v
 
 
 class OrderOut(BaseModel):
@@ -70,7 +144,10 @@ class OrderOut(BaseModel):
     id: int
     product: str
     price: float
+    vat_amount: float | None = None
+    total: float | None = None
     order_date: date
+    invoice_number: str | None = None
     invoice_status: str | None = None
 
 
@@ -93,6 +170,7 @@ class MeOut(BaseModel):
     start_date: date | None
     end_date: date | None
     active: bool
+    email_reminders: bool
 
 
 class AccountOut(BaseModel):
@@ -103,6 +181,13 @@ class AccountOut(BaseModel):
     product: str
     end_date: date | None
     active: bool
+
+
+class ExpiringAccountOut(AccountOut):
+    # Only filled in when the caller asks for it (the n8n renewal email does) —
+    # it's a capability link that unsubscribes the account, so it isn't handed
+    # to the ops dashboard / MCP tools that list the same accounts.
+    unsubscribe_url: str | None = None
 
 
 class PaymentOut(BaseModel):

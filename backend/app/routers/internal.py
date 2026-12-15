@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.config import GRACE_PERIOD_DAYS, PRODUCT_RENEWAL_DAYS
+from app.config import FRONTEND_URL, GRACE_PERIOD_DAYS, PRODUCT_RENEWAL_DAYS
 from app.database import get_db
 from app.metrics import (
     accounts_deactivated_total,
@@ -14,8 +14,14 @@ from app.metrics import (
     payments_unmatched_gauge,
 )
 from app.models import BankTransaction, Invoice, InvoiceStatus, User
-from app.schemas import AccountOut, InvoiceCandidateOut, MatchPaymentRequest, PaymentOut
-from app.security import require_internal_key
+from app.schemas import (
+    AccountOut,
+    ExpiringAccountOut,
+    InvoiceCandidateOut,
+    MatchPaymentRequest,
+    PaymentOut,
+)
+from app.security import create_unsubscribe_token, require_internal_key
 
 router = APIRouter(prefix="/internal", dependencies=[Depends(require_internal_key)])
 
@@ -25,16 +31,32 @@ CANDIDATE_DATE_WINDOW_DAYS = 14
 CANDIDATE_AMOUNT_TOLERANCE = 5
 
 
-@router.get("/accounts/expiring", response_model=list[AccountOut])
-def accounts_expiring(within_days: int = 30, db: Session = Depends(get_db)):
+@router.get(
+    "/accounts/expiring", response_model=list[ExpiringAccountOut], response_model_exclude_none=True
+)
+def accounts_expiring(
+    within_days: int = 30, include_unsubscribe_url: bool = False, db: Session = Depends(get_db)
+):
     today = date.today()
     cutoff = today + timedelta(days=within_days)
-    result = (
+    users = (
         db.query(User)
-        .filter(User.active.is_(True), User.end_date.isnot(None), User.end_date.between(today, cutoff))
+        .filter(
+            User.active.is_(True),
+            User.email_reminders.is_(True),  # opted-out accounts aren't reminded
+            User.end_date.isnot(None),
+            User.end_date.between(today, cutoff),
+        )
         .all()
     )
-    accounts_expiring_gauge.set(len(result))
+    accounts_expiring_gauge.set(len(users))
+
+    result = []
+    for user in users:
+        item = ExpiringAccountOut.model_validate(user)
+        if include_unsubscribe_url:
+            item.unsubscribe_url = f"{FRONTEND_URL}/unsubscribe?token={create_unsubscribe_token(user.id)}"
+        result.append(item)
     return result
 
 
@@ -93,7 +115,9 @@ def payment_candidates(payment_id: int, db: Session = Depends(get_db)):
     return (
         db.query(Invoice)
         .filter(
-            Invoice.status != InvoiceStatus.paid,
+            # Open invoices only: not already paid, and not one the customer
+            # cancelled (a payment for those has to be handled by a human).
+            Invoice.status.in_([InvoiceStatus.unpaid, InvoiceStatus.mismatched]),
             Invoice.invoice_date.between(window_start, window_end),
             Invoice.amount.between(
                 txn.amount - CANDIDATE_AMOUNT_TOLERANCE, txn.amount + CANDIDATE_AMOUNT_TOLERANCE
@@ -129,6 +153,11 @@ def match_payment(payment_id: int, payload: MatchPaymentRequest, db: Session = D
     invoice = db.query(Invoice).filter(Invoice.id == payload.invoice_id).first()
     if not invoice:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
+    if invoice.status == InvoiceStatus.cancelled:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Invoice was cancelled by the customer — handle this payment manually (refund?)",
+        )
 
     txn.matched_invoice_id = invoice.id
     if invoice.status != InvoiceStatus.mismatched:

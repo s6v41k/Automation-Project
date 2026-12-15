@@ -1,7 +1,11 @@
+import logging
 import smtplib
+from collections.abc import Callable
 from email.message import EmailMessage
 
-from app.config import MAIL_FROM, SMTP_HOST, SMTP_PORT
+from app.config import MAIL_FROM, PAYMENT_BENEFICIARY, PAYMENT_IBAN, SMTP_HOST, SMTP_PORT
+
+logger = logging.getLogger(__name__)
 
 
 def send_email(to: str, subject: str, body: str) -> None:
@@ -15,13 +19,38 @@ def send_email(to: str, subject: str, body: str) -> None:
         smtp.send_message(msg)
 
 
+def send_safely(send: Callable[..., None], *args) -> bool:
+    """Run one of the send_*_email helpers, logging instead of raising if the
+    mail server is down. For flows whose HTTP response is deliberately the same
+    either way (registration, password reset), a 500 here would both lose the
+    user's request and leak that something email-related went wrong."""
+    try:
+        send(*args)
+    except (smtplib.SMTPException, OSError):
+        logger.exception("Could not send email via %s", send.__name__)
+        return False
+    return True
+
+
 def send_verification_email(to: str, token: str, frontend_url: str) -> None:
     link = f"{frontend_url}/verify-email?token={token}"
     send_email(
         to,
         "Confirm your LoopCasts account",
         f"Welcome to LoopCasts!\n\nConfirm your email address to activate your account:\n{link}\n\n"
-        "This link expires in 24 hours.",
+        "This link expires in 24 hours. If you didn't create an account, you can ignore this email.",
+    )
+
+
+def send_account_exists_email(to: str, frontend_url: str) -> None:
+    send_email(
+        to,
+        "You already have a LoopCasts account",
+        "Someone (hopefully you) tried to sign up for LoopCasts with this email address, "
+        "but an account for it already exists.\n\n"
+        f"Log in: {frontend_url}/login\n"
+        f"Forgot your password? Reset it: {frontend_url}/forgot-password\n\n"
+        "If this wasn't you, you can ignore this email — nothing has changed on your account.",
     )
 
 
@@ -40,8 +69,8 @@ def send_password_changed_email(to: str) -> None:
     send_email(
         to,
         "Your LoopCasts password was changed",
-        "Your password was just changed. If this wasn't you, reset your password immediately "
-        "and contact support.",
+        "Your password was just changed, and any other devices that were logged in have been "
+        "logged out. If this wasn't you, reset your password immediately and contact support.",
     )
 
 
@@ -49,7 +78,19 @@ def send_login_otp_email(to: str, code: str) -> None:
     send_email(
         to,
         "Your LoopCasts login code",
-        f"Your one-time login code is: {code}\n\nIt expires in 10 minutes.",
+        f"Your one-time login code is: {code}\n\nIt expires in 10 minutes. "
+        "If you didn't try to log in, change your password.",
+    )
+
+
+def send_account_deleted_email(to: str) -> None:
+    send_email(
+        to,
+        "Your LoopCasts account was deleted",
+        "Your LoopCasts account and the personal data tied to it have been deleted, as you "
+        "requested.\n\n"
+        "Invoices and order records are kept for as long as accounting and tax law requires "
+        "(see our Privacy Policy). If you didn't ask for this, contact us right away.",
     )
 
 
@@ -57,13 +98,25 @@ def send_order_confirmation_email(
     to: str, invoice_number: str, product: str, amount: float, vat_amount: float
 ) -> None:
     total = amount + vat_amount
+    if PAYMENT_IBAN:
+        how_to_pay = (
+            f"Pay {total:.2f} EUR by bank transfer:\n"
+            f"  To: {PAYMENT_BENEFICIARY or 'LoopCasts BV'}\n"
+            f"  IBAN: {PAYMENT_IBAN}\n"
+            f"  Reference: {invoice_number}  (please include it — it's how we match your payment)\n"
+        )
+    else:
+        how_to_pay = f"Pay {total:.2f} EUR by bank transfer, quoting {invoice_number} as the reference.\n"
     send_email(
         to,
         f"Your LoopCasts order ({invoice_number})",
-        f"Thanks for your order!\n\n"
+        "Thanks for your order!\n\n"
         f"Plan: {product}\n"
         f"Invoice: {invoice_number}\n"
-        f"Amount: {amount:.2f} + {vat_amount:.2f} VAT = {total:.2f}\n\n"
-        "This invoice is unpaid until a matching payment comes in — your plan activates "
-        "automatically once that happens.",
+        f"Amount: {amount:.2f} + {vat_amount:.2f} VAT = {total:.2f} EUR\n\n"
+        f"{how_to_pay}\n"
+        "Your plan activates once we've matched your payment (payments are processed daily). "
+        "It does not renew automatically — we'll email you before it ends, and nothing is "
+        "charged unless you place a new order.\n\n"
+        "Ordered by mistake? You can cancel an unpaid order any time from your account.",
     )

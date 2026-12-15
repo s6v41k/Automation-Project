@@ -1,16 +1,28 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.config import PRODUCT_PRICES, VAT_RATE
+from app.config import (
+    PAYMENT_BENEFICIARY,
+    PAYMENT_IBAN,
+    PRODUCT_PRICES,
+    PRODUCT_RENEWAL_DAYS,
+    VAT_RATE,
+)
 from app.database import get_db
 from app.deps import get_current_user
-from app.email import send_order_confirmation_email
-from app.models import Invoice, InvoiceStatus, Order, User
+from app.email import send_order_confirmation_email, send_safely
+from app.models import Invoice, InvoiceStatus, Order, User, utcnow_naive
 from app.schemas import CreateOrderRequest, OrderOut, ProductOut
 
 router = APIRouter()
+
+
+class PaymentInfoOut(BaseModel):
+    beneficiary: str | None
+    iban: str | None
 
 
 def _next_invoice_number(db: Session, year: str) -> str:
@@ -27,18 +39,41 @@ def _next_invoice_number(db: Session, year: str) -> str:
 
 def _order_out(order: Order) -> OrderOut:
     invoice = order.invoices[0] if order.invoices else None
+    vat = float(invoice.vat_amount) if invoice else None
     return OrderOut(
         id=order.id,
         product=order.product,
         price=float(order.price),
+        vat_amount=vat,
+        total=round(float(order.price) + vat, 2) if vat is not None else None,
         order_date=order.order_date,
+        invoice_number=invoice.invoice_number if invoice else None,
         invoice_status=invoice.status.value if invoice else None,
     )
 
 
 @router.get("/products", response_model=list[ProductOut])
 def list_products():
-    return [ProductOut(product=p, price=price) for p, price in PRODUCT_PRICES.items()]
+    # VAT is shown up front: the price a customer sees here is broken down
+    # into net + VAT = total, the same numbers that end up on the invoice.
+    out = []
+    for product, price in PRODUCT_PRICES.items():
+        vat = round(price * VAT_RATE, 2)
+        out.append(
+            ProductOut(
+                product=product,
+                price=price,
+                vat_amount=vat,
+                total=round(price + vat, 2),
+                duration_days=PRODUCT_RENEWAL_DAYS.get(product),
+            )
+        )
+    return out
+
+
+@router.get("/payment-info", response_model=PaymentInfoOut)
+def payment_info():
+    return PaymentInfoOut(beneficiary=PAYMENT_BENEFICIARY or None, iban=PAYMENT_IBAN or None)
 
 
 @router.get("/orders/me", response_model=list[OrderOut])
@@ -69,6 +104,7 @@ def create_order(
         order_date=today,
         account_created=True,
         user_id=user.id,
+        consent_at=utcnow_naive(),
     )
     db.add(order)
     db.flush()
@@ -85,7 +121,29 @@ def create_order(
     db.commit()
     db.refresh(order)
 
-    send_order_confirmation_email(
-        user.email, invoice.invoice_number, order.product, float(invoice.amount), float(invoice.vat_amount)
+    send_safely(
+        send_order_confirmation_email,
+        user.email,
+        invoice.invoice_number,
+        order.product,
+        float(invoice.amount),
+        float(invoice.vat_amount),
     )
+    return _order_out(order)
+
+
+@router.post("/orders/{order_id}/cancel", response_model=OrderOut)
+def cancel_order(order_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    order = db.query(Order).filter(Order.id == order_id, Order.user_id == user.id).first()
+    if not order:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
+    invoice = order.invoices[0] if order.invoices else None
+    if not invoice or invoice.status != InvoiceStatus.unpaid:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Only unpaid orders can be cancelled here. For a refund on a paid order, contact us.",
+        )
+    invoice.status = InvoiceStatus.cancelled
+    db.commit()
+    db.refresh(order)
     return _order_out(order)

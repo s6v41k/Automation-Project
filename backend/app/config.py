@@ -36,9 +36,21 @@ VAT_RATE = 0.21  # Belgium standard rate
 # recurring end_date), so it's not in this map.
 PRODUCT_RENEWAL_DAYS = {"monthly": 30, "yearly": 365, "team": 365}
 
+# Where customers send bank transfers. Not hardcoded: these are the company's
+# real bank details, set per environment (see .env.example).
+PAYMENT_IBAN = os.environ.get("PAYMENT_IBAN", "")
+PAYMENT_BENEFICIARY = os.environ.get("PAYMENT_BENEFICIARY", "")
+
+# Version of the Terms of Service / Privacy Policy a user accepted at signup
+# or checkout. Must match LEGAL_VERSION in frontend/src/config/company.js —
+# bump both together whenever the legal pages change materially.
+TERMS_VERSION = "2026-12-15"
+
 # Simple in-memory rate limits (see app/rate_limit.py) — per-process, so this
 # resets on restart, which is fine for a single-container dev deployment.
-RATE_LIMIT_LOGIN = (5, 15 * 60)  # 5 attempts / 15 min, keyed by email
+RATE_LIMIT_LOGIN = (5, 15 * 60)  # 5 *failed* attempts / 15 min, keyed by email
+RATE_LIMIT_LOGIN_IP = (30, 15 * 60)  # 30 failed attempts / 15 min, keyed by client IP
+RATE_LIMIT_OTP_SEND = (5, 15 * 60)  # 5 login-code emails / 15 min, keyed by email
 RATE_LIMIT_OTP = (5, LOGIN_OTP_MINUTES * 60)  # 5 attempts per OTP window, keyed by email
 RATE_LIMIT_PASSWORD_RESET_REQUEST = (3, 60 * 60)  # 3 / hour, keyed by email
 RATE_LIMIT_RESET_PASSWORD = (5, PASSWORD_RESET_TOKEN_MINUTES * 60)  # keyed by token

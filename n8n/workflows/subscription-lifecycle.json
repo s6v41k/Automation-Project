@@ -37,7 +37,12 @@
         "method": "GET",
         "url": "http://api:8000/internal/accounts/expiring",
         "sendQuery": true,
-        "queryParameters": { "parameters": [{ "name": "within_days", "value": "7" }] },
+        "queryParameters": {
+          "parameters": [
+            { "name": "within_days", "value": "7" },
+            { "name": "include_unsubscribe_url", "value": "true" }
+          ]
+        },
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {}
@@ -65,7 +70,7 @@
         "toEmail": "={{ $json.email }}",
         "subject": "Your LoopCasts subscription expires soon",
         "emailFormat": "text",
-        "text": "=Hi,\n\nYour {{ $json.product }} subscription is set to expire on {{ $json.end_date }}. Renew to keep access to your courses.\n\n- LoopCasts",
+        "text": "=Hi,\n\nYour {{ $json.product }} plan ends on {{ $json.end_date }}.\n\nIt does not renew automatically and nothing will be charged. To keep your access, place a new order from your account page — nothing to do if you'd rather let it end.\n\nYou're getting this because you have a LoopCasts account. Don't want these reminders? Unsubscribe in one click: {{ $json.unsubscribe_url }}\n\n- LoopCasts BV",
         "options": {}
       },
       "credentials": {
@@ -132,7 +137,7 @@
         "toEmail": "={{ $json.email }}",
         "subject": "Your LoopCasts account has been deactivated",
         "emailFormat": "text",
-        "text": "=Hi,\n\nYour {{ $json.product }} subscription lapsed and the grace period has passed, so your account has been deactivated. Renew any time to get access back.\n\n- LoopCasts",
+        "text": "=Hi,\n\nYour {{ $json.product }} plan ended and the grace period has passed, so access to your account has been switched off. Your account and data are still there: log in and place a new order any time to get access back.\n\nYou can also export or delete your data from your account page.\n\n- LoopCasts BV",
         "options": {}
       },
       "credentials": {

@@ -1,0 +1,138 @@
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.config import RATE_LIMIT_LOGIN
+from app.database import get_db
+from app.deps import get_current_user
+from app.email import send_account_deleted_email, send_safely
+from app.models import AuthToken, Order, User, utcnow_naive
+from app.rate_limit import clear_attempts, ensure_not_limited, record_attempt
+from app.schemas import (
+    DeleteAccountRequest,
+    MeOut,
+    PreferencesRequest,
+    StatusResponse,
+    UnsubscribeRequest,
+)
+from app.security import decode_unsubscribe_token, verify_password
+
+router = APIRouter()
+
+
+@router.get("/me/export")
+def export_my_data(response: Response, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Everything we hold about the logged-in user, as a download (GDPR Art. 15/20).
+
+    Covers orders placed under this email before the account existed as well
+    (the historical export has no user_id on them) — they're about the same
+    person. Security tokens (verification/reset/login codes) aren't included:
+    they're short-lived secrets, not data about the user.
+    """
+    orders = (
+        db.query(Order)
+        .filter(func.lower(Order.email) == user.email.lower())
+        .order_by(Order.id)
+        .all()
+    )
+    response.headers["Content-Disposition"] = 'attachment; filename="loopcasts-data-export.json"'
+    return {
+        "exported_at": utcnow_naive().isoformat() + "Z",
+        "account": {
+            "email": user.email,
+            "plan": user.product,
+            "start_date": user.start_date.isoformat() if user.start_date else None,
+            "end_date": user.end_date.isoformat() if user.end_date else None,
+            "active": user.active,
+            "email_verified": user.email_verified,
+            "renewal_reminder_emails": user.email_reminders,
+            "terms_accepted_at": user.terms_accepted_at.isoformat() + "Z" if user.terms_accepted_at else None,
+            "terms_version": user.terms_version,
+        },
+        "orders": [
+            {
+                "id": o.id,
+                "customer_name": o.customer_name,
+                "company": o.company,
+                "vat_number": o.vat_number,
+                "country": o.country,
+                "plan": o.product,
+                "price_excl_vat": float(o.price),
+                "order_date": o.order_date.isoformat(),
+                "consent_given_at": o.consent_at.isoformat() + "Z" if o.consent_at else None,
+                "invoices": [
+                    {
+                        "invoice_number": inv.invoice_number,
+                        "invoice_date": inv.invoice_date.isoformat(),
+                        "amount": float(inv.amount),
+                        "vat_amount": float(inv.vat_amount),
+                        "status": inv.status.value,
+                        "payments": [
+                            {
+                                "date": t.date.isoformat(),
+                                "counterparty": t.counterparty_name,
+                                "amount": float(t.amount),
+                                "remark": t.remark,
+                            }
+                            for t in inv.bank_transactions
+                        ],
+                    }
+                    for inv in o.invoices
+                ],
+            }
+            for o in orders
+        ],
+    }
+
+
+@router.post("/me/delete", response_model=StatusResponse)
+def delete_my_account(
+    payload: DeleteAccountRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """Erase the account and what's tied to it (GDPR Art. 17).
+
+    Invoices and the orders behind them are *kept* but detached from the
+    account: accounting/tax law obliges us to retain them, which is a lawful
+    ground for keeping them despite an erasure request (Art. 17(3)(b)). The
+    Privacy Policy says exactly this.
+    """
+    key = f"delete-account:{user.id}"
+    ensure_not_limited(key, *RATE_LIMIT_LOGIN)
+    if not verify_password(payload.password, user.password_hash):
+        record_attempt(key, RATE_LIMIT_LOGIN[1])
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Password is incorrect")
+    clear_attempts(key)
+
+    email = user.email
+    db.query(AuthToken).filter(AuthToken.user_id == user.id).delete()
+    db.query(Order).filter(Order.user_id == user.id).update({"user_id": None})
+    db.delete(user)
+    db.commit()
+
+    send_safely(send_account_deleted_email, email)
+    return StatusResponse()
+
+
+@router.patch("/me/preferences", response_model=MeOut)
+def update_preferences(
+    payload: PreferencesRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    user.email_reminders = payload.email_reminders
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.post("/unsubscribe", response_model=StatusResponse)
+def unsubscribe(payload: UnsubscribeRequest, db: Session = Depends(get_db)):
+    """Stop renewal-reminder emails, from the link at the bottom of one.
+
+    Works without logging in (the token is the credential) and is a POST, so
+    mail scanners that pre-fetch links can't unsubscribe people by accident.
+    """
+    user_id = decode_unsubscribe_token(payload.token)
+    user = db.query(User).filter(User.id == user_id).first()
+    if user:
+        user.email_reminders = False
+        db.commit()
+    return StatusResponse()

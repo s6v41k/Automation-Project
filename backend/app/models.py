@@ -17,6 +17,9 @@ class InvoiceStatus(str, enum.Enum):
     unpaid = "unpaid"
     paid = "paid"
     mismatched = "mismatched"
+    # Set when the customer cancels an order they haven't paid for yet. A
+    # cancelled invoice is never a payment-matching candidate.
+    cancelled = "cancelled"
 
 
 class AuthTokenPurpose(str, enum.Enum):
@@ -46,6 +49,16 @@ class User(Base):
     # export, not self-registration, so they're already "verified". New
     # self-registered accounts start False (see POST /auth/register).
     email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Bumped on password change/reset: every JWT carries the version it was
+    # issued under, so old sessions stop working the moment it changes.
+    token_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Which Terms/Privacy version the user ticked at signup, and when. NULL for
+    # accounts that came from the historical export and never signed up here.
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    terms_version: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # Renewal-reminder emails (sent by the n8n workflow). Opt-out via account
+    # settings or the unsubscribe link in the email itself.
+    email_reminders: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 
 class AuthToken(Base):
@@ -97,6 +110,9 @@ class Order(Base):
     # (matched to a user by email only, same as the real export was). Set for
     # anything bought live through the new checkout flow (see routers/orders.py).
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    # When the customer ticked "I agree to the Terms / request immediate access"
+    # at checkout. NULL for historical orders.
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     invoices: Mapped[list["Invoice"]] = relationship(back_populates="order")
 

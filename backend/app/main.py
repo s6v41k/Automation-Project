@@ -5,10 +5,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy.orm import Session
 
+from app.config import FRONTEND_URL
 from app.database import Base, engine, get_db
 from app.deps import get_current_user
 from app.models import Course, CourseStatus, User
-from app.routers import auth, internal, orders
+from app.routers import account, auth, internal, orders
 from app.schemas import CourseOut, MeOut
 
 
@@ -21,11 +22,16 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="LoopCasts API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    # The frontend's own origin, from config — not a hardcoded localhost, so a
+    # real deployment doesn't need a code change (or an open "*") to work.
+    allow_origins=[FRONTEND_URL],
     allow_methods=["*"],
     allow_headers=["*"],
+    # The data export is a file download; the browser needs to see its name.
+    expose_headers=["Content-Disposition"],
 )
 app.include_router(auth.router)
+app.include_router(account.router)
 app.include_router(internal.router)
 app.include_router(orders.router)
 Instrumentator().instrument(app).expose(app)
