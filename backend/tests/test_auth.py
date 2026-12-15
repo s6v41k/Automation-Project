@@ -179,6 +179,28 @@ def test_verify_password_without_a_hash_is_always_false():
     assert verify_password("not-a-real-password", None) is False
 
 
+def test_overlong_password_is_just_a_failed_login_not_a_server_error(client, make_user):
+    # bcrypt refuses input over 72 bytes; that must come back as a normal 401.
+    make_user(email="longpw@example.com")
+
+    resp = client.post("/auth/login", json={"email": "longpw@example.com", "password": "x" * 200})
+
+    assert resp.status_code == 401
+
+
+def test_hashes_made_by_the_old_passlib_setup_still_verify():
+    # The seeded users' hashes came from passlib's bcrypt scheme; the app now
+    # calls bcrypt directly. Both write standard "$2b$..." hashes — this pins
+    # that the existing accounts keep working across the switch.
+    import bcrypt
+
+    legacy = bcrypt.hashpw(b"old-account-pw", bcrypt.gensalt(rounds=12, prefix=b"2b")).decode()
+
+    assert legacy.startswith("$2b$12$")
+    assert verify_password("old-account-pw", legacy) is True
+    assert verify_password("another-password", legacy) is False
+
+
 def test_login_is_case_insensitive_on_email(client, make_user):
     make_user(email="casey@example.com")
 
@@ -304,6 +326,31 @@ def test_requesting_a_new_code_kills_the_old_one(client, make_user, db_session, 
     assert fresh.status_code == 200
 
 
+def test_long_expired_tokens_are_purged_when_a_new_one_is_issued(client, make_user, db_session):
+    from datetime import timedelta
+
+    from app.models import utcnow_naive
+
+    stale_owner = make_user(email="stale@example.com")
+    db_session.add(
+        AuthToken(
+            user_id=stale_owner.id,
+            purpose=AuthTokenPurpose.login_otp,
+            token="123456",
+            expires_at=utcnow_naive() - timedelta(days=3),
+        )
+    )
+    make_user(email="fresh@example.com")
+    db_session.commit()
+
+    client.post("/auth/login", json={"email": "fresh@example.com", "password": "correct-password"})
+
+    db_session.commit()
+    tokens = db_session.query(AuthToken).all()
+    assert tokens  # the fresh login's own code is there...
+    assert all(t.user_id != stale_owner.id for t in tokens)  # ...the long-expired one isn't
+
+
 def test_otp_guessing_is_rate_limited(client, make_user, db_session, latest_auth_token):
     make_user(email="guessed@example.com")
     client.post("/auth/login", json={"email": "guessed@example.com", "password": "correct-password"})
@@ -320,13 +367,16 @@ def test_otp_guessing_is_rate_limited(client, make_user, db_session, latest_auth
 
 
 def test_me_requires_token(client):
-    assert client.get("/me").status_code == 403
+    assert client.get("/me").status_code == 401
 
 
 def test_me_rejects_garbage_token(client):
     resp = client.get("/me", headers={"Authorization": "Bearer not-a-real-token"})
 
     assert resp.status_code == 401
+    # Marks it as a token problem (vs. e.g. a wrong password, which is also a
+    # 401) so the frontend knows to send the user back to the login page.
+    assert resp.headers["www-authenticate"] == "Bearer"
 
 
 # -- password reset -------------------------------------------------------------------
@@ -458,4 +508,4 @@ def test_change_password_rejects_weak_new_password(client, logged_in_user):
 def test_change_password_requires_auth(client):
     resp = client.post("/auth/change-password", json={"current_password": "x", "new_password": "y12345678"})
 
-    assert resp.status_code == 403
+    assert resp.status_code == 401

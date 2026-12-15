@@ -68,7 +68,15 @@ def _revoke_unused_tokens(db: Session, user_id: int, purpose: AuthTokenPurpose) 
     ).update({"used": True})
 
 
+def _purge_expired_tokens(db: Session) -> None:
+    # Housekeeping so expired codes/links don't pile up (the Privacy Policy
+    # promises they're purged). Runs whenever a new one is issued — there's no
+    # scheduler in this app, and that's often enough for a table this small.
+    db.query(AuthToken).filter(AuthToken.expires_at < utcnow_naive() - timedelta(days=1)).delete()
+
+
 def _issue_token(db: Session, user: User, purpose: AuthTokenPurpose, minutes: int, *, numeric: bool = False) -> str:
+    _purge_expired_tokens(db)
     # Only the newest link/code works: asking for a new one (resend) kills the
     # old one, so a stale email can't be used later.
     _revoke_unused_tokens(db, user.id, purpose)

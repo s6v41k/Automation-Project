@@ -37,7 +37,7 @@ def test_payment_info_is_empty_until_configured(client, monkeypatch):
 
 
 def test_my_orders_requires_auth(client):
-    assert client.get("/orders/me").status_code == 403
+    assert client.get("/orders/me").status_code == 401
 
 
 def test_my_orders_empty_for_new_user(client, logged_in_user):

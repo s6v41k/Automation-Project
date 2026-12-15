@@ -1,12 +1,10 @@
 from datetime import UTC, datetime, timedelta
 
+import bcrypt
 import jwt
 from fastapi import Header, HTTPException, status
-from passlib.context import CryptContext
 
 from app.config import INTERNAL_API_KEY, JWT_ALGORITHM, JWT_EXPIRE_MINUTES, JWT_SECRET
-
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 MIN_PASSWORD_LENGTH = 8
 # bcrypt only looks at the first 72 bytes — anything longer would silently be
@@ -35,17 +33,22 @@ def validate_password_policy(password: str) -> str:
 
 
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("ascii")
 
 
 # A real bcrypt hash of a throwaway string. Verified against when a login
 # targets an unknown email, so "no such account" takes as long as "wrong
 # password" and response timing can't be used to enumerate accounts.
-_DUMMY_HASH = pwd_context.hash("not-a-real-password")
+_DUMMY_HASH = hash_password("not-a-real-password")
 
 
 def verify_password(password: str, password_hash: str | None) -> bool:
-    ok = pwd_context.verify(password, password_hash or _DUMMY_HASH)
+    candidate = password.encode("utf-8")
+    if len(candidate) > MAX_PASSWORD_BYTES:
+        # bcrypt raises on over-long input, and no valid password can be this
+        # long (the policy caps it) — so it can't match; don't turn it into a 500.
+        return False
+    ok = bcrypt.checkpw(candidate, (password_hash or _DUMMY_HASH).encode("ascii"))
     return ok and password_hash is not None
 
 
@@ -54,17 +57,28 @@ def _encode(payload: dict, *, minutes: int | None = None, days: int | None = Non
     return jwt.encode({**payload, "exp": datetime.now(UTC) + delta}, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
 
+# The standard marker (RFC 6750) that a 401 is about the bearer token itself —
+# the frontend uses it to tell "your session expired" from "wrong password".
+BEARER_CHALLENGE = {"WWW-Authenticate": "Bearer"}
+
+
+def invalid_token_error() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired token",
+        headers=BEARER_CHALLENGE,
+    )
+
+
 def _decode(token: str, expected_type: str) -> dict:
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
     except jwt.PyJWTError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token"
-        ) from exc
+        raise invalid_token_error() from exc
     # Every token we sign is signed with the same key, so without this check an
     # unsubscribe link (long-lived, sent by email) would also work as a login.
     if payload.get("typ") != expected_type:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
+        raise invalid_token_error()
     return payload
 
 

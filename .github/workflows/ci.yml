@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 jobs:
   backend:
@@ -14,9 +16,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements-dev.txt ruff
+      - run: pip install -r requirements-dev.txt ruff pip-audit
       - run: ruff check .
       - run: pytest
+      # Known-vulnerability check on what we actually ship (not the test tools).
+      - run: pip-audit -r requirements.txt
 
   frontend:
     runs-on: ubuntu-latest
@@ -28,6 +32,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - run: npm install
+      - run: npm ci
       - run: npm run lint
       - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  mcp-server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm ci
+      - run: node --check src/index.js
+      - run: npm audit --omit=dev --audit-level=high

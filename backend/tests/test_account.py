@@ -47,7 +47,7 @@ def _historical_order(db_session, email, *, user_id=None, invoice_number="2026-0
 
 
 def test_export_requires_auth(client):
-    assert client.get("/me/export").status_code == 403
+    assert client.get("/me/export").status_code == 401
 
 
 def test_export_contains_my_data_and_nobody_elses(client, logged_in_user, db_session):

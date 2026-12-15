@@ -8,7 +8,7 @@ import tempfile
 # the drop_all/create_all below would then wipe the real seeded database.
 _tmp_dir = tempfile.mkdtemp()
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp_dir}/test.db"
-os.environ["JWT_SECRET"] = "test-secret"
+os.environ["JWT_SECRET"] = "test-secret-that-is-at-least-32-bytes-long"
 os.environ["INTERNAL_API_KEY"] = "test-internal-key"
 os.environ["GRACE_PERIOD_DAYS"] = "5"
 

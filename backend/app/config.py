@@ -4,6 +4,14 @@ DATABASE_URL = os.environ["DATABASE_URL"]
 JWT_SECRET = os.environ["JWT_SECRET"]
 INTERNAL_API_KEY = os.environ["INTERNAL_API_KEY"]
 
+# Refuse to start with a guessable secret rather than quietly run with one —
+# "changeme" in a real deployment would let anyone forge logins or call the
+# internal API. (Generate with: openssl rand -hex 32)
+if len(JWT_SECRET) < 32:
+    raise RuntimeError("JWT_SECRET must be at least 32 characters long")
+if len(INTERNAL_API_KEY) < 16:
+    raise RuntimeError("INTERNAL_API_KEY must be at least 16 characters long")
+
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRE_MINUTES = int(os.environ.get("JWT_EXPIRE_MINUTES", "60"))
 

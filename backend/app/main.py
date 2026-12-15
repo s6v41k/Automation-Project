@@ -27,8 +27,10 @@ app.add_middleware(
     allow_origins=[FRONTEND_URL],
     allow_methods=["*"],
     allow_headers=["*"],
-    # The data export is a file download; the browser needs to see its name.
-    expose_headers=["Content-Disposition"],
+    # Content-Disposition: the data export is a file download, the browser
+    # needs to see its name. WWW-Authenticate: how the frontend recognises an
+    # expired session (see BEARER_CHALLENGE in app/security.py).
+    expose_headers=["Content-Disposition", "WWW-Authenticate"],
 )
 app.include_router(auth.router)
 app.include_router(account.router)

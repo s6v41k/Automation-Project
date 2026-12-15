@@ -1,10 +1,10 @@
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
-from app.security import decode_access_token
+from app.security import decode_access_token, invalid_token_error
 
 bearer_scheme = HTTPBearer()
 
@@ -18,5 +18,5 @@ def get_current_user(
     # A password change/reset bumps token_version; a token issued before that
     # carries the old number and is rejected here.
     if not user or user.token_version != token_version:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
+        raise invalid_token_error()
     return user
