@@ -1,0 +1,312 @@
+"""Staff-side catalogue management: courses and their lessons.
+
+Behind the same internal key as the rest of /internal (the ops dashboard sends
+it). The course's video count and length are derived from its lessons, so the
+catalogue can't disagree with what a customer actually gets.
+"""
+
+from decimal import Decimal
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import Course, CourseStatus, Lesson, LessonProgress
+from app.security import require_internal_key
+
+router = APIRouter(prefix="/internal", dependencies=[Depends(require_internal_key)])
+
+Level = Literal["beginner", "intermediate", "advanced"]
+
+
+def _clean_text(value: str | None) -> str | None:
+    if value is None:
+        return None
+    value = value.strip()
+    return value or None
+
+
+def _check_video_url(value: str | None) -> str | None:
+    """Only http(s) URLs or a site-relative path; nothing else belongs in a <video src>."""
+    value = _clean_text(value)
+    if value is None:
+        return None
+    if not (value.startswith(("https://", "http://")) or (value.startswith("/") and not value.startswith("//"))):
+        raise ValueError("Video URL must start with https:// or /")
+    if any(ch.isspace() for ch in value):
+        raise ValueError("Video URL can't contain spaces")
+    return value
+
+
+class CourseIn(BaseModel):
+    title: str = Field(min_length=2, max_length=255)
+    level: Level
+    price: Decimal = Field(ge=0, le=Decimal("9999.99"), max_digits=6, decimal_places=2)
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if len(value) < 2:
+            raise ValueError("Title is too short")
+        return value
+
+
+class CoursePatch(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=255)
+    level: Level | None = None
+    price: Decimal | None = Field(default=None, ge=0, le=Decimal("9999.99"), max_digits=6, decimal_places=2)
+    status: CourseStatus | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = " ".join(value.split())
+        if len(value) < 2:
+            raise ValueError("Title is too short")
+        return value
+
+
+class CourseAdminOut(BaseModel):
+    id: int
+    title: str
+    level: str
+    price: float | None
+    status: CourseStatus
+    num_videos: int | None
+    total_duration: int | None
+    lesson_count: int
+
+
+class LessonIn(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
+    summary: str | None = Field(default=None, max_length=2000)
+    duration_seconds: int = Field(ge=0, le=24 * 3600)
+    video_url: str | None = Field(default=None, max_length=500)
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("Title can't be empty")
+        return value
+
+    @field_validator("summary")
+    @classmethod
+    def _summary(cls, value: str | None) -> str | None:
+        return _clean_text(value)
+
+    @field_validator("video_url")
+    @classmethod
+    def _video(cls, value: str | None) -> str | None:
+        return _check_video_url(value)
+
+
+class LessonPatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    summary: str | None = Field(default=None, max_length=2000)
+    duration_seconds: int | None = Field(default=None, ge=0, le=24 * 3600)
+    video_url: str | None = Field(default=None, max_length=500)
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, value: str | None) -> str | None:
+        return " ".join(value.split()) if value is not None else None
+
+    @field_validator("summary")
+    @classmethod
+    def _summary(cls, value: str | None) -> str | None:
+        return _clean_text(value)
+
+    @field_validator("video_url")
+    @classmethod
+    def _video(cls, value: str | None) -> str | None:
+        return _check_video_url(value)
+
+
+class LessonAdminOut(BaseModel):
+    id: int
+    position: int
+    title: str
+    summary: str | None
+    duration_seconds: int
+    video_url: str | None
+
+    model_config = {"from_attributes": True}
+
+
+def _course_or_404(db: Session, course_id: int) -> Course:
+    course = db.get(Course, course_id)
+    if not course:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found")
+    return course
+
+
+def _lesson_or_404(db: Session, lesson_id: int) -> Lesson:
+    lesson = db.get(Lesson, lesson_id)
+    if not lesson:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lesson not found")
+    return lesson
+
+
+def _lesson_stats(db: Session, course_id: int) -> tuple[int, int]:
+    count, seconds = (
+        db.query(func.count(Lesson.id), func.coalesce(func.sum(Lesson.duration_seconds), 0))
+        .filter(Lesson.course_id == course_id)
+        .one()
+    )
+    return int(count), int(seconds)
+
+
+def _sync_totals(db: Session, course: Course) -> None:
+    """Keep the catalogue numbers equal to what the lessons add up to."""
+    count, seconds = _lesson_stats(db, course.id)
+    course.num_videos = count
+    course.total_duration = round(seconds / 60)
+
+
+def _out(db: Session, course: Course) -> CourseAdminOut:
+    count, _ = _lesson_stats(db, course.id)
+    return CourseAdminOut(
+        id=course.id,
+        title=course.title,
+        level=course.level,
+        price=float(course.price) if course.price is not None else None,
+        status=course.status,
+        num_videos=course.num_videos,
+        total_duration=course.total_duration,
+        lesson_count=count,
+    )
+
+
+@router.get("/courses", response_model=list[CourseAdminOut])
+def list_all_courses(db: Session = Depends(get_db)):
+    return [_out(db, c) for c in db.query(Course).order_by(Course.id).all()]
+
+
+@router.post("/courses", response_model=CourseAdminOut, status_code=status.HTTP_201_CREATED)
+def create_course(payload: CourseIn, db: Session = Depends(get_db)):
+    """New courses start as drafts: invisible to customers until published."""
+    course = Course(
+        title=payload.title, level=payload.level, price=payload.price, status=CourseStatus.draft
+    )
+    db.add(course)
+    db.commit()
+    db.refresh(course)
+    return _out(db, course)
+
+
+@router.patch("/courses/{course_id}", response_model=CourseAdminOut)
+def update_course(course_id: int, payload: CoursePatch, db: Session = Depends(get_db)):
+    course = _course_or_404(db, course_id)
+    data = payload.model_dump(exclude_unset=True)
+    for field in ("title", "level", "price", "status"):
+        if field in data and data[field] is None:
+            raise HTTPException(status_code=422, detail=f"{field} can't be empty")
+    if data.get("status") == CourseStatus.live:
+        count, _ = _lesson_stats(db, course.id)
+        if count == 0:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Add at least one lesson before publishing"
+            )
+    for field, value in data.items():
+        setattr(course, field, value)
+    db.commit()
+    db.refresh(course)
+    return _out(db, course)
+
+
+@router.get("/courses/{course_id}/lessons", response_model=list[LessonAdminOut])
+def list_course_lessons(course_id: int, db: Session = Depends(get_db)):
+    _course_or_404(db, course_id)
+    return db.query(Lesson).filter(Lesson.course_id == course_id).order_by(Lesson.position).all()
+
+
+@router.post("/courses/{course_id}/lessons", response_model=LessonAdminOut, status_code=status.HTTP_201_CREATED)
+def add_lesson(course_id: int, payload: LessonIn, db: Session = Depends(get_db)):
+    course = _course_or_404(db, course_id)
+    last = db.query(func.max(Lesson.position)).filter(Lesson.course_id == course_id).scalar() or 0
+    lesson = Lesson(
+        course_id=course_id,
+        position=last + 1,
+        title=payload.title,
+        summary=payload.summary,
+        duration_seconds=payload.duration_seconds,
+        video_url=payload.video_url,
+    )
+    db.add(lesson)
+    db.flush()
+    _sync_totals(db, course)
+    db.commit()
+    db.refresh(lesson)
+    return lesson
+
+
+@router.patch("/lessons/{lesson_id}", response_model=LessonAdminOut)
+def update_lesson(lesson_id: int, payload: LessonPatch, db: Session = Depends(get_db)):
+    lesson = _lesson_or_404(db, lesson_id)
+    data = payload.model_dump(exclude_unset=True)
+    if "title" in data and not data["title"]:
+        raise HTTPException(status_code=422, detail="title can't be empty")
+    if "duration_seconds" in data and data["duration_seconds"] is None:
+        raise HTTPException(status_code=422, detail="duration_seconds can't be empty")
+    for field, value in data.items():
+        setattr(lesson, field, value)
+    db.flush()
+    _sync_totals(db, _course_or_404(db, lesson.course_id))
+    db.commit()
+    db.refresh(lesson)
+    return lesson
+
+
+@router.post("/lessons/{lesson_id}/move", response_model=list[LessonAdminOut])
+def move_lesson(lesson_id: int, direction: Literal["up", "down"], db: Session = Depends(get_db)):
+    """Swap with the neighbour. Positions are unique per course, so park one on 0 meanwhile."""
+    lesson = _lesson_or_404(db, lesson_id)
+    step = -1 if direction == "up" else 1
+    neighbour = (
+        db.query(Lesson)
+        .filter(Lesson.course_id == lesson.course_id, Lesson.position == lesson.position + step)
+        .first()
+    )
+    if neighbour:
+        a, b = lesson.position, neighbour.position
+        lesson.position = 0
+        db.flush()
+        neighbour.position = a
+        db.flush()
+        lesson.position = b
+        db.commit()
+    return db.query(Lesson).filter(Lesson.course_id == lesson.course_id).order_by(Lesson.position).all()
+
+
+@router.delete("/lessons/{lesson_id}", response_model=list[LessonAdminOut])
+def delete_lesson(lesson_id: int, db: Session = Depends(get_db)):
+    """Removes the lesson and every customer's progress on it, then closes the gap in the order."""
+    lesson = _lesson_or_404(db, lesson_id)
+    course = _course_or_404(db, lesson.course_id)
+    if course.status == CourseStatus.live:
+        count, _ = _lesson_stats(db, course.id)
+        if count <= 1:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A published course needs at least one lesson. Unpublish it first.",
+            )
+    db.query(LessonProgress).filter(LessonProgress.lesson_id == lesson.id).delete()
+    db.delete(lesson)
+    db.flush()
+    # Ascending, one at a time: each target position was just freed by the previous step.
+    remaining = db.query(Lesson).filter(Lesson.course_id == course.id).order_by(Lesson.position).all()
+    for wanted, item in enumerate(remaining, start=1):
+        if item.position != wanted:
+            item.position = wanted
+            db.flush()
+    _sync_totals(db, course)
+    db.commit()
+    return db.query(Lesson).filter(Lesson.course_id == course.id).order_by(Lesson.position).all()
