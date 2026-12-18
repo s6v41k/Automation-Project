@@ -4,6 +4,8 @@ import { RouterLink } from "vue-router";
 import { apiFetch, ApiError } from "../api/client";
 import { formatDuration } from "../utils/format";
 import { useAuthStore } from "../stores/auth";
+import PopNumber from "../components/ui/PopNumber.vue";
+import Icon from "../components/ui/Icon.vue";
 
 const props = defineProps({
   id: { type: [String, Number], required: true },
@@ -29,68 +31,68 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl px-6 py-16">
-    <RouterLink to="/" class="text-sm font-medium text-violet-600 hover:text-violet-700">
-      &larr; Back to courses
+  <div class="mx-auto max-w-3xl px-6 py-14">
+    <RouterLink to="/" class="link inline-flex items-center gap-1.5 text-sm no-underline">
+      <Icon name="arrow-left" class="h-4 w-4" />
+      Back to courses
     </RouterLink>
 
-    <p v-if="loading" class="mt-8 text-slate-500">Loading…</p>
-    <p v-else-if="error" class="mt-8 text-red-700">{{ error }}</p>
+    <div v-if="loading" class="mt-8" aria-busy="true">
+      <p class="sr-only" role="status">Loading…</p>
+      <div class="skeleton h-5 w-24 rounded-full" />
+      <div class="skeleton mt-5 h-10 w-3/4" />
+      <div class="skeleton mt-8 h-32 w-full" />
+    </div>
+    <p v-else-if="error" role="alert" class="notice notice-bad mt-8">{{ error }}</p>
 
-    <div v-else-if="course" class="mt-6">
-      <span
-        class="inline-block rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-violet-700"
-      >
-        {{ course.level }}
-      </span>
+    <div v-else-if="course" class="mt-8">
+      <span class="badge badge-accent rise">{{ course.level }}</span>
 
-      <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-slate-900">
+      <h1 class="font-display rise mt-4 text-4xl font-bold leading-tight tracking-tight text-ink" style="--i: 1">
         {{ course.title }}
       </h1>
 
-      <dl class="mt-8 grid grid-cols-3 gap-6 border-y border-slate-200 py-6">
-        <div>
-          <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Videos</dt>
-          <dd class="mt-1 text-lg font-semibold text-slate-900">{{ course.num_videos ?? "—" }}</dd>
-        </div>
-        <div>
-          <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Duration</dt>
-          <dd class="mt-1 text-lg font-semibold text-slate-900">
-            {{ formatDuration(course.total_duration) }}
+      <!-- a spec sheet -->
+      <dl class="card ticks rise mt-9 grid grid-cols-3 divide-x divide-rule" style="--i: 2">
+        <div class="p-5">
+          <dt class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Videos</dt>
+          <dd class="font-display mt-1 text-3xl font-bold text-ink">
+            <PopNumber v-if="course.num_videos != null" :value="course.num_videos" />
+            <template v-else>—</template>
           </dd>
         </div>
-        <div>
-          <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Access</dt>
-          <dd class="mt-1 text-lg font-semibold text-slate-900">Every plan</dd>
+        <div class="p-5">
+          <dt class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Duration</dt>
+          <dd class="font-display mt-1 text-3xl font-bold text-ink">{{ formatDuration(course.total_duration) }}</dd>
+        </div>
+        <div class="p-5">
+          <dt class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Access</dt>
+          <dd class="font-display mt-1 text-3xl font-bold text-ink">Every plan</dd>
         </div>
       </dl>
 
-      <div class="mt-8 rounded-2xl border border-slate-200 bg-white p-6">
+      <div class="card rise mt-6 p-6" style="--i: 3">
         <template v-if="!auth.isAuthenticated">
-          <p class="text-sm text-slate-600">
+          <p class="text-sm text-ink-soft">
             This course is included in every plan. Log in to see whether yours is active.
           </p>
-          <RouterLink
-            :to="{ name: 'login', query: { redirect: `/courses/${props.id}` } }"
-            class="mt-4 inline-block rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700"
-          >
+          <RouterLink :to="{ name: 'login', query: { redirect: `/courses/${props.id}` } }" class="btn btn-primary mt-4">
             Log in to access
+            <Icon name="arrow-right" class="h-4 w-4" />
           </RouterLink>
         </template>
         <template v-else-if="auth.user?.active">
-          <p class="flex items-center gap-2 text-sm font-medium text-emerald-700">
-            <span aria-hidden="true">✓</span> Included in your {{ auth.user.product }} plan.
+          <p class="flex items-center gap-2 text-sm font-medium text-success">
+            <Icon name="check" class="h-5 w-5" /> Included in your {{ auth.user.product }} plan.
           </p>
         </template>
         <template v-else>
-          <p class="text-sm text-slate-600">
+          <p class="text-sm text-ink-soft">
             You need an active plan to access this course. Plans don't renew automatically.
           </p>
-          <RouterLink
-            to="/account"
-            class="mt-4 inline-block rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700"
-          >
+          <RouterLink to="/account#plans" class="btn btn-primary mt-4">
             Choose a plan
+            <Icon name="arrow-right" class="h-4 w-4" />
           </RouterLink>
         </template>
       </div>

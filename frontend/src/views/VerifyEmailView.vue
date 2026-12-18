@@ -1,13 +1,27 @@
 <script setup>
-import { ref, onMounted } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import { useAuthStore } from "../stores/auth";
 import { ApiError } from "../api/client";
+import { confettiBurst } from "../utils/confetti";
+import AuthCard from "../components/ui/AuthCard.vue";
+import SuccessCheck from "../components/ui/SuccessCheck.vue";
+import Icon from "../components/ui/Icon.vue";
 
 const route = useRoute();
 const auth = useAuthStore();
 const status = ref("verifying"); // "verifying" | "ok" | "error"
 const error = ref(null);
+const checkEl = ref(null);
+
+const card = computed(
+  () =>
+    ({
+      verifying: { eyebrow: "// Verification", title: "Confirming your email…" },
+      ok: { eyebrow: "// Verified", title: "Email confirmed" },
+      error: { eyebrow: "// Verification failed", title: "Link invalid or expired" },
+    })[status.value]
+);
 
 onMounted(async () => {
   const token = route.query.token;
@@ -19,6 +33,7 @@ onMounted(async () => {
   try {
     await auth.verifyEmail(token);
     status.value = "ok";
+    requestAnimationFrame(() => checkEl.value && confettiBurst(checkEl.value));
   } catch (err) {
     status.value = "error";
     error.value = err instanceof ApiError ? err.message : "Could not verify this email.";
@@ -27,26 +42,23 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-sm px-6 py-20 text-center">
-    <p v-if="status === 'verifying'" class="text-slate-500">Verifying…</p>
+  <AuthCard v-bind="card">
+    <Transition name="step" mode="out-in">
+      <div v-if="status === 'verifying'" key="v" class="skeleton h-12 w-full" aria-busy="true">
+        <span class="sr-only" role="status">Verifying…</span>
+      </div>
 
-    <template v-else-if="status === 'ok'">
-      <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Email confirmed</h1>
-      <p class="mt-2 text-sm text-slate-500">Your account is active. You can log in now.</p>
-      <RouterLink
-        to="/login"
-        class="mt-8 block w-full rounded-lg bg-violet-600 py-2.5 text-sm font-semibold text-white hover:bg-violet-700"
-      >
-        Log in
-      </RouterLink>
-    </template>
+      <div v-else-if="status === 'ok'" key="ok">
+        <div ref="checkEl" class="inline-block"><SuccessCheck /></div>
+        <p class="mt-3 text-sm text-ink-soft">Your account is active. You can log in now.</p>
+        <RouterLink to="/login" class="btn btn-primary mt-6 w-full">Log in</RouterLink>
+      </div>
 
-    <template v-else>
-      <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Link invalid or expired</h1>
-      <p class="mt-2 text-sm text-red-700">{{ error }}</p>
-      <RouterLink to="/register" class="mt-8 block text-sm font-medium text-violet-600 hover:text-violet-700">
-        Sign up again
-      </RouterLink>
-    </template>
-  </div>
+      <div v-else key="err">
+        <Icon name="warn" class="h-9 w-9 text-danger" />
+        <p role="alert" class="msg-error mt-3">{{ error }}</p>
+        <RouterLink to="/register" class="btn btn-ghost mt-6 w-full">Sign up again</RouterLink>
+      </div>
+    </Transition>
+  </AuthCard>
 </template>

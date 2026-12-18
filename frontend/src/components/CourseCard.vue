@@ -1,5 +1,6 @@
 <script setup>
 import { RouterLink } from "vue-router";
+import Icon from "./ui/Icon.vue";
 import { formatDuration } from "../utils/format";
 
 defineProps({
@@ -8,25 +9,37 @@ defineProps({
 </script>
 
 <template>
-  <RouterLink
-    :to="{ name: 'course-detail', params: { id: course.id } }"
-    class="group block rounded-2xl border border-slate-200 bg-white p-6 transition-all hover:border-violet-300 hover:shadow-lg hover:shadow-violet-100"
-  >
-    <span
-      class="inline-block rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-violet-700"
+  <!-- A card standing on a stack of drafting sheets: hover fans the sheets out,
+       the card lifts and leans towards the pointer (v-tilt). -->
+  <div class="stack group h-full">
+    <span class="sheet sheet-1" aria-hidden="true" />
+    <span class="sheet sheet-2" aria-hidden="true" />
+
+    <RouterLink
+      v-tilt
+      :to="{ name: 'course-detail', params: { id: course.id } }"
+      class="card ticks flex h-full flex-col p-6 hover:border-accent/60"
     >
-      {{ course.level }}
-    </span>
+      <span class="badge badge-accent self-start">{{ course.level }}</span>
 
-    <h3 class="mt-4 text-lg font-bold text-slate-900 group-hover:text-violet-700 transition-colors">
-      {{ course.title }}
-    </h3>
+      <h3 class="font-display mt-4 text-lg font-semibold leading-snug text-ink">
+        {{ course.title }}
+      </h3>
 
-    <!-- No per-course price: courses can't be bought one by one, only through a
-         plan, so a price here would be one nobody can actually pay. -->
-    <div class="mt-4 flex items-center justify-between text-sm text-slate-500">
-      <span>{{ course.num_videos ?? "—" }} videos &middot; {{ formatDuration(course.total_duration) }}</span>
-      <span class="font-medium text-slate-700">In every plan</span>
-    </div>
-  </RouterLink>
+      <!-- No per-course price: courses can't be bought one by one, only through a
+           plan, so a price here would be one nobody can actually pay. -->
+      <div class="mt-auto flex items-end justify-between gap-3 pt-6 font-mono text-xs text-muted">
+        <span>{{ course.num_videos ?? "—" }} videos · {{ formatDuration(course.total_duration) }}</span>
+        <span class="inline-flex items-center gap-1 whitespace-nowrap text-sm font-medium text-accent">
+          <span class="relative">
+            Open
+            <span
+              class="absolute -bottom-0.5 left-0 h-px w-full origin-left scale-x-0 bg-accent transition-transform duration-300 group-hover:scale-x-100"
+            />
+          </span>
+          <Icon name="arrow-right" class="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+        </span>
+      </div>
+    </RouterLink>
+  </div>
 </template>

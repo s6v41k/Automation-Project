@@ -1,8 +1,14 @@
 <script setup>
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import { useAuthStore } from "../stores/auth";
 import { ApiError } from "../api/client";
+import { useShake } from "../composables/motion";
+import { confettiBurst } from "../utils/confetti";
+import AuthCard from "../components/ui/AuthCard.vue";
+import PasswordInput from "../components/ui/PasswordInput.vue";
+import SwapText from "../components/ui/SwapText.vue";
+import SuccessCheck from "../components/ui/SuccessCheck.vue";
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -11,20 +17,31 @@ const password = ref("");
 const error = ref(null);
 const submitting = ref(false);
 const done = ref(false);
+const { el: formEl, shake } = useShake();
+const checkEl = ref(null);
+
+const card = computed(() =>
+  done.value
+    ? { eyebrow: "// 02 Done", title: "Password updated" }
+    : { eyebrow: "// 01 Recovery", title: "Set a new password" }
+);
 
 async function onSubmit() {
   error.value = null;
   const token = route.query.token;
   if (!token) {
     error.value = "Missing reset token.";
+    shake();
     return;
   }
   submitting.value = true;
   try {
     await auth.resetPassword(token, password.value);
     done.value = true;
+    requestAnimationFrame(() => checkEl.value && confettiBurst(checkEl.value));
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : "Could not reset the password.";
+    shake();
   } finally {
     submitting.value = false;
   }
@@ -32,45 +49,29 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-sm px-6 py-20">
-    <template v-if="done">
-      <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Password updated</h1>
-      <p class="mt-2 text-sm text-slate-500">You can log in with your new password now.</p>
-      <RouterLink
-        to="/login"
-        class="mt-8 block w-full rounded-lg bg-violet-600 py-2.5 text-center text-sm font-semibold text-white hover:bg-violet-700"
-      >
-        Log in
-      </RouterLink>
-    </template>
+  <AuthCard v-bind="card">
+    <Transition name="step" mode="out-in">
+      <div v-if="done" key="done">
+        <div ref="checkEl" class="inline-block"><SuccessCheck /></div>
+        <p class="mt-3 text-sm text-ink-soft">You can log in with your new password now.</p>
+        <RouterLink to="/login" class="btn btn-primary mt-6 w-full">Log in</RouterLink>
+      </div>
 
-    <template v-else>
-      <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Set a new password</h1>
-
-      <form class="mt-8 space-y-4" @submit.prevent="onSubmit">
-        <div>
-          <label for="password" class="block text-sm font-medium text-slate-700">New password</label>
-          <input
-            id="password"
-            v-model="password"
-            type="password"
-            required
-            minlength="8"
-            autocomplete="new-password"
-            class="mt-1 w-full rounded-lg border border-slate-500 px-3 py-2 text-sm focus:border-violet-600 focus:outline-none focus:ring-1 focus:ring-violet-500"
-          />
-        </div>
-
-        <p v-if="error" class="text-sm text-red-700">{{ error }}</p>
-
-        <button
-          type="submit"
-          :disabled="submitting"
-          class="w-full rounded-lg bg-violet-600 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-violet-700 disabled:opacity-50"
-        >
-          {{ submitting ? "Saving…" : "Reset password" }}
+      <form v-else key="form" ref="formEl" class="space-y-4" @submit.prevent="onSubmit">
+        <PasswordInput
+          id="password"
+          v-model="password"
+          label="New password"
+          autocomplete="new-password"
+          :minlength="8"
+          :maxlength="72"
+          hint="At least 8 characters."
+        />
+        <p v-if="error" role="alert" class="msg-error">{{ error }}</p>
+        <button type="submit" :disabled="submitting" class="btn btn-primary w-full">
+          <SwapText :text="submitting ? 'Saving…' : 'Reset password'" />
         </button>
       </form>
-    </template>
-  </div>
+    </Transition>
+  </AuthCard>
 </template>

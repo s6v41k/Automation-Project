@@ -1,10 +1,14 @@
+import { nextTick } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "../stores/auth";
 
 const router = createRouter({
   history: createWebHistory(),
   // Without this, following a link to a new page keeps the old scroll position.
-  scrollBehavior: (to, from, saved) => saved ?? { top: 0 },
+  // A #hash on a page that's already showing scrolls to it smoothly; one on a
+  // page that is still loading is handled by that page (see AccountView).
+  scrollBehavior: (to, from, saved) =>
+    saved ?? (to.hash && from.path === to.path ? { el: to.hash, top: 88, behavior: "smooth" } : { top: 0 }),
   routes: [
     {
       path: "/",
@@ -121,8 +125,13 @@ router.beforeEach((to) => {
 
 // A page title per route: it's what a screen reader announces on navigation
 // and what shows in tabs/history/bookmarks.
-router.afterEach((to) => {
+router.afterEach((to, from) => {
   document.title = to.meta.title ? `${to.meta.title} · LoopCasts` : "LoopCasts";
+  // After a navigation, move keyboard / screen-reader focus to the new page's
+  // content (not on first load, and not for same-page hash links).
+  if (from.name && to.path !== from.path) {
+    nextTick(() => document.getElementById("main")?.focus({ preventScroll: true }));
+  }
 });
 
 export default router;

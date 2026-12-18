@@ -1,56 +1,572 @@
 @import "tailwindcss";
 
+/* ──────────────────────────────────────────────────────────────────────────
+   LoopCasts design system — "blueprint"
+
+   A dark drafting sheet: navy paper, a fine cyan grid, mono annotations,
+   corner tick marks like an engineering drawing, and a neon cyan accent that
+   is saved for the things you can act on.
+
+   Everything is a token below. Components use the semantic names (paper,
+   panel, ink, accent …) and never a raw colour, so retheming is one edit here.
+   Every text/background pairing was measured against WCAG AA (≥ 4.5:1;
+   borders that identify a control ≥ 3:1) — see docs/COMPLIANCE.md.
+   ────────────────────────────────────────────────────────────────────────── */
+
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-paper: #0a1628; /* the sheet */
+  --color-paper-deep: #060f1c; /* inputs, wells */
+  --color-panel: #0e1f38; /* cards */
+  --color-panel-2: #142b4d; /* raised / hover */
+  --color-rule: #1f3b66; /* hairlines (decorative) */
+  --color-rule-strong: #5f84b8; /* borders that mark a control (≥ 3:1) */
+  --color-ink: #e8f1ff;
+  --color-ink-soft: #b7c8e0;
+  --color-muted: #90a7c7;
+  --color-accent: #3ddcff;
+  --color-on-accent: #04162b;
+  --color-amber: #ffbf5f;
+  --color-danger: #ff8fa0;
+  --color-success: #62e8a8;
+
+  --animate-shake: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  --animate-rise: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-draw: draw 0.55s cubic-bezier(0.65, 0, 0.35, 1) 0.15s both;
+  --animate-pop: pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+
+  @keyframes shake {
+    10%, 90% { transform: translateX(-1px); }
+    20%, 80% { transform: translateX(3px); }
+    30%, 50%, 70% { transform: translateX(-6px); }
+    40%, 60% { transform: translateX(6px); }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes draw {
+    from { stroke-dashoffset: var(--len, 30); }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.6); }
+    to { opacity: 1; transform: scale(1); }
+  }
+}
+
+html {
+  color-scheme: dark; /* native controls, scrollbars and autofill follow the theme */
+  scroll-behavior: smooth;
 }
 
 body {
-  background-color: var(--color-slate-50);
-  color: var(--color-slate-900);
+  background-color: var(--color-paper);
+  /* fine grid every 20px, a heavier line every 100px — drafting paper */
+  background-image:
+    linear-gradient(to right, rgb(61 220 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(61 220 255 / 0.045) 1px, transparent 1px),
+    linear-gradient(to right, rgb(61 220 255 / 0.085) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(61 220 255 / 0.085) 1px, transparent 1px);
+  background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+  color: var(--color-ink);
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Long-form text on the legal pages (Tailwind's typography plugin isn't
-   installed; this is all they need). */
+/* soft colour washes behind the content (the "gradient mesh") */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 28rem at 12% -8%, rgb(61 220 255 / 0.13), transparent 62%),
+    radial-gradient(52rem 26rem at 92% -4%, rgb(99 102 241 / 0.15), transparent 62%),
+    radial-gradient(40rem 22rem at 50% 108%, rgb(61 220 255 / 0.07), transparent 65%);
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* Chrome's autofill paints its own light background; keep the theme. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-ink);
+  box-shadow: 0 0 0 1000px var(--color-paper-deep) inset;
+  caret-color: var(--color-ink);
+}
+
+/* ── components ──────────────────────────────────────────────────────────── */
+
+@layer components {
+  .font-display {
+    letter-spacing: -0.02em;
+  }
+
+  /* small mono annotation, like a label on a drawing: "// 01 COURSES" */
+  .eyebrow {
+    @apply font-mono text-xs font-medium uppercase tracking-[0.18em] text-accent;
+  }
+
+  /* panel with engineering-drawing corner ticks */
+  .card {
+    @apply relative rounded-lg border border-rule bg-panel;
+  }
+  .ticks::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    pointer-events: none;
+    border-radius: inherit;
+    --t: 11px;
+    --c: var(--color-accent);
+    background:
+      linear-gradient(var(--c), var(--c)) top left / var(--t) 1px no-repeat,
+      linear-gradient(var(--c), var(--c)) top left / 1px var(--t) no-repeat,
+      linear-gradient(var(--c), var(--c)) top right / var(--t) 1px no-repeat,
+      linear-gradient(var(--c), var(--c)) top right / 1px var(--t) no-repeat,
+      linear-gradient(var(--c), var(--c)) bottom left / var(--t) 1px no-repeat,
+      linear-gradient(var(--c), var(--c)) bottom left / 1px var(--t) no-repeat,
+      linear-gradient(var(--c), var(--c)) bottom right / var(--t) 1px no-repeat,
+      linear-gradient(var(--c), var(--c)) bottom right / 1px var(--t) no-repeat;
+    opacity: 0.55;
+    transition: opacity 0.25s;
+  }
+  .ticks:hover::before,
+  .ticks:focus-within::before {
+    opacity: 1;
+  }
+
+  /* buttons */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-transparent px-4 py-2 text-sm font-semibold transition duration-200 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-sm {
+    @apply px-3 py-1 text-xs;
+  }
+  .btn-primary {
+    @apply bg-accent text-on-accent;
+  }
+  .btn-primary:not(:disabled):hover {
+    transform: translateY(-1px);
+    box-shadow:
+      0 0 0 1px var(--color-accent),
+      0 0 26px -2px rgb(61 220 255 / 0.6);
+  }
+  .btn-primary:not(:disabled):active {
+    transform: none;
+  }
+  .btn-ghost {
+    @apply border-rule-strong text-ink hover:border-accent hover:bg-panel-2;
+  }
+  .btn-danger {
+    @apply border-danger/60 text-danger hover:bg-danger/10;
+  }
+  .btn-danger-solid {
+    @apply bg-danger text-paper hover:brightness-110;
+  }
+
+  .link {
+    @apply text-accent underline decoration-accent/40 underline-offset-4 transition-colors hover:decoration-accent;
+  }
+
+  /* form fields */
+  .label {
+    @apply block text-sm font-medium text-ink-soft;
+  }
+  .input {
+    @apply w-full rounded-md border border-rule-strong bg-paper-deep px-3 py-2 text-sm text-ink transition placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30;
+  }
+  .hint {
+    @apply mt-1 text-xs text-muted;
+  }
+  .msg-error {
+    @apply text-sm text-danger;
+  }
+  .msg-ok {
+    @apply text-sm text-success;
+  }
+
+  /* coloured callouts */
+  .notice {
+    @apply rounded-md border-l-2 px-4 py-3 text-sm;
+  }
+  .notice-info {
+    @apply border-accent bg-accent/10 text-ink;
+  }
+  .notice-warn {
+    @apply border-amber bg-amber/10 text-ink;
+  }
+  .notice-ok {
+    @apply border-success bg-success/10 text-ink;
+  }
+  .notice-bad {
+    @apply border-danger bg-danger/10 text-ink;
+  }
+
+  /* status pills */
+  .badge {
+    @apply inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-wider;
+  }
+  .badge-ok {
+    @apply border-success/50 bg-success/10 text-success;
+  }
+  .badge-warn {
+    @apply border-amber/50 bg-amber/10 text-amber;
+  }
+  .badge-bad {
+    @apply border-danger/50 bg-danger/10 text-danger;
+  }
+  .badge-muted {
+    @apply border-rule-strong/60 bg-panel-2 text-ink-soft;
+  }
+  .badge-accent {
+    @apply border-accent/50 bg-accent/10 text-accent;
+  }
+
+  /* data tables */
+  .table-wrap {
+    @apply overflow-x-auto rounded-lg border border-rule bg-panel;
+  }
+  .table-wrap table {
+    @apply w-full text-sm;
+  }
+  .table-wrap thead {
+    @apply bg-paper-deep/60;
+  }
+  .table-wrap th {
+    @apply px-4 py-2.5 text-left font-mono text-[11px] font-medium uppercase tracking-wider text-muted;
+  }
+  .table-wrap td {
+    @apply px-4 py-2.5 text-ink-soft;
+  }
+  .table-wrap tbody tr {
+    @apply border-t border-rule transition-colors hover:bg-panel-2/50;
+  }
+}
+
+/* ── motion ──────────────────────────────────────────────────────────────── */
+
+/* v-tilt (see directives/tilt.js): the card leans towards the pointer and a soft
+   light follows it */
+.tilt {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), translate 0.3s, border-color 0.2s;
+  will-change: transform;
+}
+.tilt[data-tilting] {
+  transition: transform 0.08s linear, translate 0.3s, border-color 0.2s;
+}
+.tilt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), rgb(61 220 255 / 0.17), transparent 62%);
+  transition: opacity 0.3s;
+}
+.tilt[data-tilting]::after {
+  opacity: 1;
+}
+
+/* a stack of drafting sheets under a card; they fan out on hover */
+.stack {
+  position: relative;
+}
+.stack .sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-rule);
+  background: var(--color-panel);
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.35s;
+  opacity: 0.0;
+}
+.stack:hover .sheet,
+.stack:focus-within .sheet {
+  opacity: 0.85;
+}
+.stack:hover .sheet-1,
+.stack:focus-within .sheet-1 {
+  transform: translate(7px, 7px);
+}
+.stack:hover .sheet-2,
+.stack:focus-within .sheet-2 {
+  transform: translate(14px, 14px);
+  opacity: 0.5;
+}
+.stack > .tilt {
+  position: relative;
+  z-index: 1;
+}
+.stack:hover > .tilt,
+.stack:focus-within > .tilt {
+  translate: 0 -3px;
+}
+
+/* ✓ checkbox that draws its tick */
+.tick-path {
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+  transition: stroke-dashoffset 0.25s ease 0.05s;
+}
+input:checked + .tick-box .tick-path {
+  stroke-dashoffset: 0;
+}
+
+/* staggered entrance: set style="--i: n" on each item */
+.rise {
+  animation: var(--animate-rise);
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+
+/* route change */
+.page-enter-active {
+  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.28s ease;
+}
+.page-leave-active {
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+  filter: blur(3px);
+}
+.page-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* swapping one block of content for another (login → code, etc.) */
+.step-enter-active,
+.step-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.step-enter-from {
+  opacity: 0;
+  transform: translateX(16px);
+}
+.step-leave-to {
+  opacity: 0;
+  transform: translateX(-16px);
+}
+
+/* text that changes in place (button labels): old slides up, new rises in */
+.swap-enter-active,
+.swap-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.swap-enter-from {
+  opacity: 0;
+  transform: translateY(60%);
+}
+.swap-leave-to {
+  opacity: 0;
+  transform: translateY(-60%);
+}
+
+/* skeleton placeholder with an "organic" sheen: two highlights that sweep at
+   different speeds, so it never looks like a metronome */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-panel);
+  border-radius: 0.5rem;
+}
+.skeleton::before,
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(100deg, transparent 20%, rgb(61 220 255 / 0.1) 50%, transparent 80%);
+  animation: sheen-sweep 2.1s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+.skeleton::after {
+  background: linear-gradient(100deg, transparent 30%, rgb(160 190 255 / 0.07) 50%, transparent 70%);
+  animation-duration: 3.1s;
+  animation-delay: -0.9s;
+}
+@keyframes sheen-sweep {
+  to { transform: translateX(100%); }
+}
+
+/* accent word in a headline: a bright band sweeping across the text */
+.shimmer-text {
+  background: linear-gradient(110deg, var(--color-accent) 35%, #ffffff 50%, var(--color-accent) 65%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 3.6s linear infinite;
+}
+@keyframes shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+/* headline words rising out of a mask */
+.reveal-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+.reveal-word > span {
+  display: inline-block;
+  transform: translateY(110%);
+  animation: word-up 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation-delay: calc(var(--i, 0) * 85ms + 120ms);
+}
+@keyframes word-up {
+  to { transform: none; }
+}
+
+/* text dissolving as an input is cleared */
+.dissolve {
+  animation: dissolve 0.26s ease-in forwards;
+}
+@keyframes dissolve {
+  to { opacity: 0; filter: blur(5px); letter-spacing: 0.25em; }
+}
+
+/* moving dashes along a connector */
+@keyframes flow-x {
+  to { background-position: 16px 0; }
+}
+@keyframes flow-y {
+  to { background-position: 0 16px; }
+}
+/* a data packet travelling along a connector */
+@keyframes packet-x {
+  0% { left: 0; opacity: 0; }
+  12%, 88% { opacity: 1; }
+  100% { left: calc(100% - 8px); opacity: 0; }
+}
+@keyframes packet-y {
+  0% { top: 0; opacity: 0; }
+  12%, 88% { opacity: 1; }
+  100% { top: calc(100% - 8px); opacity: 0; }
+}
+
+/* ── long-form text on the legal pages ───────────────────────────────────── */
+
 .legal h2 {
-  margin-top: 2rem;
-  font-size: 1.125rem;
+  margin-top: 2.25rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
   font-weight: 700;
-  color: var(--color-slate-900);
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
 }
 .legal h3 {
   margin-top: 1.25rem;
   font-weight: 600;
-  color: var(--color-slate-900);
+  color: var(--color-ink);
 }
 .legal p,
 .legal li {
   margin-top: 0.75rem;
-  line-height: 1.7;
-  color: var(--color-slate-700);
+  line-height: 1.75;
+  color: var(--color-ink-soft);
 }
 .legal ul {
   list-style: disc;
   padding-left: 1.5rem;
 }
+.legal li::marker {
+  color: var(--color-accent);
+}
+.legal strong {
+  color: var(--color-ink);
+}
 .legal a {
-  color: var(--color-violet-700);
+  color: var(--color-accent);
   text-decoration: underline;
+  text-decoration-color: rgb(61 220 255 / 0.4);
+  text-underline-offset: 4px;
+}
+.legal a:hover {
+  text-decoration-color: var(--color-accent);
+}
+.legal code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.25rem;
+  background: var(--color-panel-2);
+  color: var(--color-ink);
 }
 .legal table {
   margin-top: 1rem;
   width: 100%;
   font-size: 0.875rem;
+  border: 1px solid var(--color-rule);
+  border-radius: 0.5rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  background: var(--color-panel);
 }
 .legal th {
   text-align: left;
-  font-weight: 600;
-  color: var(--color-slate-900);
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--color-slate-300);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-muted);
+  padding: 0.6rem 0.75rem;
+  background: rgb(6 15 28 / 0.6);
+  border-bottom: 1px solid var(--color-rule);
 }
 .legal td {
-  padding: 0.5rem 0.75rem;
+  padding: 0.6rem 0.75rem;
   vertical-align: top;
-  color: var(--color-slate-700);
-  border-bottom: 1px solid var(--color-slate-200);
+  color: var(--color-ink-soft);
+  border-bottom: 1px solid var(--color-rule);
+}
+.legal tr:last-child td {
+  border-bottom: 0;
+}
+
+/* ── respect "reduce motion" ─────────────────────────────────────────────────
+   Not a nicety: for people with vestibular disorders, parallax, tilting and
+   things flying around can cause real nausea. This turns every animation and
+   transition off at the source; the JS effects (tilt, confetti, count-up) check
+   the same media query themselves. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal-word > span {
+    transform: none;
+  }
 }

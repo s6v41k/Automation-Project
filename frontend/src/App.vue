@@ -2,78 +2,85 @@
 import { RouterLink, RouterView } from "vue-router";
 import { useAuthStore } from "./stores/auth";
 import ConsentBanner from "./components/ConsentBanner.vue";
+import ToastHost from "./components/ui/ToastHost.vue";
+import UserMenu from "./components/UserMenu.vue";
 import { COMPANY, LEGAL_LINKS } from "./config/company";
 
 const auth = useAuthStore();
 </script>
 
 <template>
-  <div class="min-h-screen flex flex-col">
+  <div class="flex min-h-screen flex-col">
     <a
       href="#main"
-      class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-30 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-violet-700 focus:shadow"
+      class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[70] focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent"
     >
       Skip to main content
     </a>
 
-    <header class="border-b border-slate-200 bg-white/80 backdrop-blur sticky top-0 z-10">
-      <div class="mx-auto max-w-6xl px-6 h-16 flex items-center justify-between">
-        <RouterLink to="/" class="text-xl font-extrabold tracking-tight text-slate-900">
-          Loop<span class="text-violet-600">Casts</span>
+    <header class="sticky top-0 z-40 border-b border-rule bg-paper/70 backdrop-blur-xl">
+      <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <RouterLink to="/" class="flex shrink-0 items-center gap-2.5" aria-label="LoopCasts — home">
+          <svg viewBox="0 0 32 32" class="h-7 w-7" aria-hidden="true">
+            <rect width="32" height="32" rx="7" fill="#0e1f38" stroke="#3ddcff" stroke-opacity="0.7" />
+            <path d="M11 8v15h6" fill="none" stroke="#3ddcff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="22" cy="22" r="3" fill="#3ddcff" />
+          </svg>
+          <span class="font-display text-xl font-bold tracking-tight text-ink">
+            Loop<span class="text-accent">Casts</span>
+          </span>
         </RouterLink>
-        <nav aria-label="Main" class="flex items-center gap-6 text-sm font-medium">
-          <RouterLink to="/" class="text-slate-600 hover:text-slate-900 transition-colors">
+
+        <nav aria-label="Main" class="flex items-center gap-3 whitespace-nowrap text-sm font-medium sm:gap-5">
+          <RouterLink
+            to="/"
+            class="text-ink-soft transition-colors hover:text-ink"
+            active-class="!text-accent"
+            exact-active-class="!text-accent"
+          >
             Courses
           </RouterLink>
-          <RouterLink
-            v-if="auth.isAuthenticated"
-            to="/account"
-            class="text-slate-600 hover:text-slate-900 transition-colors"
-          >
-            My account
-          </RouterLink>
+          <UserMenu v-if="auth.isAuthenticated" />
           <template v-else>
-            <RouterLink to="/register" class="text-slate-600 hover:text-slate-900 transition-colors">
-              Sign up
-            </RouterLink>
-            <RouterLink
-              to="/login"
-              class="rounded-full bg-violet-600 px-4 py-2 text-white hover:bg-violet-700 transition-colors"
-            >
-              Log in
-            </RouterLink>
+            <RouterLink to="/register" class="text-ink-soft transition-colors hover:text-ink">Sign up</RouterLink>
+            <RouterLink to="/login" class="btn btn-primary !px-3 sm:!px-4">Log in</RouterLink>
           </template>
         </nav>
       </div>
     </header>
 
     <main id="main" tabindex="-1" class="flex-1 focus:outline-none">
-      <RouterView />
+      <RouterView v-slot="{ Component, route }">
+        <Transition name="page" mode="out-in">
+          <component :is="Component" :key="route.path" />
+        </Transition>
+      </RouterView>
     </main>
 
-    <footer class="border-t border-slate-200 py-8 text-sm text-slate-500">
+    <footer class="mt-16 border-t border-rule bg-paper-deep/60 py-10 text-sm text-muted">
       <div class="mx-auto max-w-6xl px-6">
-        <nav aria-label="Legal" class="flex flex-wrap justify-center gap-x-5 gap-y-2">
+        <nav aria-label="Legal" class="flex flex-wrap justify-center gap-x-6 gap-y-2">
           <RouterLink
             v-for="link in LEGAL_LINKS"
             :key="link.to"
             :to="link.to"
-            class="hover:text-slate-900 hover:underline"
+            class="transition-colors hover:text-ink"
           >
             {{ link.label }}
           </RouterLink>
         </nav>
-        <p class="mt-4 text-center">
+        <p class="mt-5 text-center font-mono text-xs">
           {{ COMPANY.name }} &middot; {{ COMPANY.location }} &middot;
-          <a :href="`mailto:${COMPANY.supportEmail}`" class="hover:text-slate-900 hover:underline">
+          <a :href="`mailto:${COMPANY.supportEmail}`" class="transition-colors hover:text-ink">
             {{ COMPANY.supportEmail }}
           </a>
           &middot;
-          <RouterLink to="/admin" class="hover:text-slate-900 hover:underline">Staff</RouterLink>
+          <RouterLink to="/admin" class="transition-colors hover:text-ink">Staff</RouterLink>
         </p>
       </div>
     </footer>
 
     <ConsentBanner />
+    <ToastHost />
   </div>
 </template>

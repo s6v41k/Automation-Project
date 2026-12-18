@@ -8,23 +8,24 @@ defineProps({
 </script>
 
 <template>
-  <article class="mx-auto max-w-3xl px-6 py-16">
-    <nav aria-label="Legal documents" class="mb-8 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+  <article class="mx-auto max-w-3xl px-6 py-14">
+    <nav aria-label="Legal documents" class="mb-10 flex flex-wrap gap-2">
       <RouterLink
         v-for="link in LEGAL_LINKS"
         :key="link.to"
         :to="link.to"
-        class="text-slate-600 underline-offset-2 hover:text-slate-900 hover:underline"
-        active-class="font-semibold text-slate-900"
+        class="rounded-full border border-rule-strong px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-ink-soft transition hover:border-accent hover:text-ink"
+        active-class="!border-accent !bg-accent/15 !text-accent"
       >
         {{ link.label }}
       </RouterLink>
     </nav>
 
-    <h1 class="text-3xl font-extrabold tracking-tight text-slate-900">{{ title }}</h1>
-    <p class="mt-2 text-sm text-slate-500">Last updated {{ LEGAL_UPDATED }}</p>
+    <p class="eyebrow">// Legal</p>
+    <h1 class="font-display mt-2 text-4xl font-bold tracking-tight text-ink">{{ title }}</h1>
+    <p class="mt-2 font-mono text-xs text-muted">Last updated {{ LEGAL_UPDATED }}</p>
 
-    <div class="legal mt-6">
+    <div class="legal mt-8">
       <slot />
     </div>
   </article>
