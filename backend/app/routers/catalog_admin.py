@@ -30,14 +30,16 @@ def _clean_text(value: str | None) -> str | None:
 
 
 def _check_video_url(value: str | None) -> str | None:
-    """Only http(s) URLs or a site-relative path; nothing else belongs in a <video src>."""
+    """An http(s) URL, or /media/<file> for a file in the server's video folder."""
     value = _clean_text(value)
     if value is None:
         return None
-    if not (value.startswith(("https://", "http://")) or (value.startswith("/") and not value.startswith("//"))):
-        raise ValueError("Video URL must start with https:// or /")
+    if not value.startswith(("https://", "http://", "/media/")):
+        raise ValueError("Video URL must start with https:// or /media/")
     if any(ch.isspace() for ch in value):
         raise ValueError("Video URL can't contain spaces")
+    if ".." in value.split("/"):
+        raise ValueError("Video URL can't contain ..")
     return value
 
 

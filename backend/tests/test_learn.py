@@ -83,6 +83,100 @@ def test_active_customer_gets_the_video_and_their_place(client, db_session, logg
     assert body["completed"] is False
 
 
+# --- the signed video link ---------------------------------------------------
+
+
+def _signed_lesson(client, db_session, logged_in_user, video_url, tmp_path, monkeypatch):
+    """A lesson with the given stored video_url, and the signed link its owner is handed."""
+    monkeypatch.setattr("app.routers.learn.VIDEO_DIR", tmp_path)
+    course = _course(db_session)
+    lesson = _lessons(db_session, course)[0]
+    lesson.video_url = video_url
+    db_session.commit()
+    user, headers = logged_in_user()
+    link = client.get(f"/courses/{course.id}/lessons/{lesson.id}", headers=headers).json()["video_url"]
+    return user, course, lesson, link
+
+
+def test_lesson_hands_out_a_signed_link_not_the_stored_url(client, db_session, logged_in_user, tmp_path, monkeypatch):
+    _, _, lesson, link = _signed_lesson(
+        client, db_session, logged_in_user, "https://cdn.example/secret.mp4", tmp_path, monkeypatch
+    )
+    assert link.startswith(f"/lessons/{lesson.id}/video?token=")
+    assert "cdn.example" not in link
+
+
+def test_signed_link_streams_a_file_with_range_support(client, db_session, logged_in_user, tmp_path, monkeypatch):
+    (tmp_path / "clip.webm").write_bytes(b"0123456789")
+    _, _, _, link = _signed_lesson(client, db_session, logged_in_user, "/media/clip.webm", tmp_path, monkeypatch)
+    full = client.get(link)
+    assert full.status_code == 200
+    assert full.content == b"0123456789"
+    assert "no-store" in full.headers["cache-control"]
+    part = client.get(link, headers={"Range": "bytes=2-4"})
+    assert part.status_code == 206
+    assert part.content == b"234"
+
+
+def test_signed_link_redirects_to_an_external_video(client, db_session, logged_in_user, tmp_path, monkeypatch):
+    _, _, _, link = _signed_lesson(
+        client, db_session, logged_in_user, "https://cdn.example/v/1.mp4", tmp_path, monkeypatch
+    )
+    resp = client.get(link, follow_redirects=False)
+    assert resp.status_code == 302
+    assert resp.headers["location"] == "https://cdn.example/v/1.mp4"
+
+
+def test_video_needs_a_valid_token(client, db_session, logged_in_user, tmp_path, monkeypatch):
+    (tmp_path / "clip.webm").write_bytes(b"x")
+    _, _, lesson, link = _signed_lesson(client, db_session, logged_in_user, "/media/clip.webm", tmp_path, monkeypatch)
+    assert client.get(f"/lessons/{lesson.id}/video").status_code == 422
+    assert client.get(f"/lessons/{lesson.id}/video?token=nonsense").status_code == 401
+    # A login token is signed with the same key but must not open a video.
+    _, headers = logged_in_user()
+    login_token = headers["Authorization"].removeprefix("Bearer ")
+    assert client.get(f"/lessons/{lesson.id}/video?token={login_token}").status_code == 401
+    assert client.get(link).status_code == 200
+
+
+def test_signed_link_only_works_for_its_own_lesson(client, db_session, logged_in_user, tmp_path, monkeypatch):
+    (tmp_path / "clip.webm").write_bytes(b"x")
+    _, course, _, link = _signed_lesson(client, db_session, logged_in_user, "/media/clip.webm", tmp_path, monkeypatch)
+    other = _lessons(db_session, course)[1]
+    token = link.split("token=")[1]
+    assert client.get(f"/lessons/{other.id}/video?token={token}").status_code == 403
+
+
+def test_link_stops_working_when_the_plan_lapses_or_the_course_is_retired(
+    client, db_session, logged_in_user, tmp_path, monkeypatch
+):
+    (tmp_path / "clip.webm").write_bytes(b"x")
+    user, course, _, link = _signed_lesson(client, db_session, logged_in_user, "/media/clip.webm", tmp_path, monkeypatch)
+    assert client.get(link).status_code == 200
+
+    user.active = False
+    db_session.commit()
+    assert client.get(link).status_code == 403
+
+    user.active = True
+    course.status = CourseStatus.retired
+    db_session.commit()
+    assert client.get(link).status_code == 404
+
+
+def test_stored_path_cannot_escape_the_video_folder(client, db_session, logged_in_user, tmp_path, monkeypatch):
+    folder = tmp_path / "videos"
+    folder.mkdir()
+    (tmp_path / "secret.txt").write_text("nope")
+    _, _, lesson, link = _signed_lesson(
+        client, db_session, logged_in_user, "/media/../secret.txt", folder, monkeypatch
+    )
+    assert client.get(link).status_code == 404
+    lesson.video_url = "/media/missing.webm"
+    db_session.commit()
+    assert client.get(link).status_code == 404
+
+
 def test_lesson_from_another_course_is_404(client, db_session, logged_in_user):
     a = _course(db_session)
     b = _course(db_session)

@@ -95,6 +95,23 @@ def decode_access_token(token: str) -> tuple[str, int]:
     return payload["sub"], int(payload.get("tv", 0))
 
 
+VIDEO_TOKEN_HOURS = 4
+
+
+def create_video_token(user_id: int, lesson_id: int) -> str:
+    """Short-lived pass for one lesson's video. A <video> tag can't send an
+    Authorization header, so the player gets a URL that carries this instead."""
+    return _encode(
+        {"sub": str(user_id), "lid": lesson_id, "typ": "video"}, minutes=VIDEO_TOKEN_HOURS * 60
+    )
+
+
+def decode_video_token(token: str) -> tuple[int, int]:
+    """Returns (user id, lesson id)."""
+    payload = _decode(token, "video")
+    return int(payload["sub"]), int(payload["lid"])
+
+
 def create_unsubscribe_token(user_id: int) -> str:
     return _encode({"sub": str(user_id), "typ": "unsubscribe"}, days=730)
 

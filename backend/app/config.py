@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 DATABASE_URL = os.environ["DATABASE_URL"]
 JWT_SECRET = os.environ["JWT_SECRET"]
@@ -65,9 +66,12 @@ RATE_LIMIT_RESET_PASSWORD = (5, PASSWORD_RESET_TOKEN_MINUTES * 60)  # keyed by t
 RATE_LIMIT_REGISTER = (5, 60 * 60)  # 5 / hour, keyed by client IP
 RATE_LIMIT_RESEND_VERIFICATION = (3, 60 * 60)  # 3 / hour, keyed by email
 
-# Video file used by the generated demo lessons (see app/lessons.py). A real
-# deployment replaces each lesson's video_url with its own CDN/object-storage URL.
-DEMO_VIDEO_URL = os.environ.get("DEMO_VIDEO_URL", "/demo/lesson.webm")
+# Lesson videos. A lesson's video_url is either "/media/<file>" (a file in
+# VIDEO_DIR, streamed by the API to a customer holding a signed link) or an
+# https URL (the API redirects to it, so it stays out of the page's data). Either
+# way the player only ever sees a short-lived signed link, never video_url itself.
+VIDEO_DIR = Path(os.environ.get("VIDEO_DIR", Path(__file__).resolve().parent.parent / "videos"))
+DEMO_VIDEO_URL = os.environ.get("DEMO_VIDEO_URL", "/media/demo-lesson.webm")
 
 # Right of withdrawal in days (consumers). Keep identical to WITHDRAWAL_DAYS in
 # frontend/src/config/company.js: the Refund Policy and the help answers quote it.

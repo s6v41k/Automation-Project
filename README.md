@@ -86,12 +86,22 @@ endpoints — they don't duplicate any business logic.
 - **Catalog**: courses, course detail.
 - **Learning**: every course has lessons (generated from its video count and
   length by `python -m app.lessons`, idempotent; replace titles and `video_url`
-  with real content). The lesson list is public, the video URLs and progress
+  with real content). The lesson list is public, the video and progress
   endpoints need an *active* plan. The player saves the position every 10 s,
   resumes where you stopped, marks a lesson done at 90 % watched, and the
   account page lists courses to continue. Progress is in the data export and
-  erased with the account. `frontend/public/demo/lesson.webm` is a 16 s
-  placeholder clip (our own animation) used by every generated lesson.
+  erased with the account.
+- **Video protection**: a lesson's `video_url` never reaches the browser. The
+  API gives the player a signed link (`/lessons/<id>/video?token=…`, valid 4 h,
+  for that lesson only) and re-checks the plan and the course on every request,
+  so a lapsed plan or a retired course stops playback and a copied link is
+  worthless after a few hours. `video_url` is either `/media/<file>` (a file in
+  `backend/videos/`, or `VIDEO_DIR` in production, streamed by the API with
+  seeking support; `demo-lesson.webm` is a 16 s placeholder clip, our own
+  animation, used by every generated lesson) or an `https://` URL (the API
+  redirects to it; the address is only as private as that host, so for real
+  protection use a CDN link that is itself private). Uploading files through
+  the dashboard isn't built: copy files into the folder and enter `/media/<file>`.
 - **Help**: `GET /faq` (the `/help` page; also the assistant's only source,
   built from the config so prices and periods can't drift), `POST
   /assistant/message` and `POST /support/tickets`. The assistant is the

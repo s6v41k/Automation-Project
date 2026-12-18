@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink, useRouter } from "vue-router";
-import { apiFetch, ApiError } from "../api/client";
+import { apiFetch, apiUrl, ApiError } from "../api/client";
 import { useAuthStore } from "../stores/auth";
 import { useToastStore } from "../stores/toast";
 import { confettiBurst } from "../utils/confetti";
@@ -204,7 +204,7 @@ onBeforeUnmount(() => {
               v-if="lesson.video_url"
               ref="videoEl"
               :key="lesson.id"
-              :src="lesson.video_url"
+              :src="apiUrl(lesson.video_url)"
               class="aspect-video w-full bg-black"
               controls
               preload="metadata"

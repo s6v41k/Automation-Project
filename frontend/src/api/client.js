@@ -49,6 +49,12 @@ async function request(path, { method = "GET", body, token, headers: extraHeader
   return res;
 }
 
+// A full URL for an API path, for places that can't go through apiFetch (a
+// <video src> can't send the login token, so the API hands it a signed link).
+export function apiUrl(path) {
+  return `${BASE_URL}${path}`;
+}
+
 export async function apiFetch(path, options) {
   const res = await request(path, options);
   if (res.status === 204) return null;

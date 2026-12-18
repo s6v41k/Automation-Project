@@ -1,12 +1,15 @@
 """Watching courses: the lesson list, the player's data, and where a customer left off."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.config import VIDEO_DIR
 from app.database import get_db
 from app.deps import get_current_user
 from app.models import Course, CourseStatus, Lesson, LessonProgress, User, utcnow_naive
+from app.security import create_video_token, decode_video_token
 
 router = APIRouter()
 
@@ -97,10 +100,43 @@ def get_lesson(
         course_id=course.id,
         course_title=course.title,
         summary=lesson.summary,
-        video_url=lesson.video_url,
+        video_url=f"/lessons/{lesson.id}/video?token={create_video_token(user.id, lesson.id)}"
+        if lesson.video_url
+        else None,
         position_seconds=row.position_seconds if row else 0,
         completed=bool(row and row.completed_at),
     )
+
+
+@router.get("/lessons/{lesson_id}/video")
+def stream_video(lesson_id: int, token: str, db: Session = Depends(get_db)):
+    """The player's <video src>. Authorised by the signed link from get_lesson, and
+    re-checked here, so a lapsed plan or a retired course stops playback too."""
+    user_id, token_lesson_id = decode_video_token(token)
+    if token_lesson_id != lesson_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This link is for another lesson")
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid link")
+    _require_access(user)
+    lesson = (
+        db.query(Lesson)
+        .join(Course, Course.id == Lesson.course_id)
+        .filter(Lesson.id == lesson_id, Course.status == CourseStatus.live)
+        .first()
+    )
+    if lesson is None or not lesson.video_url:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Video not found")
+
+    source = lesson.video_url
+    if source.startswith("/media/"):
+        root = VIDEO_DIR.resolve()
+        path = (root / source.removeprefix("/media/")).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Video not found")
+        # FileResponse answers Range requests, which is what lets the player seek.
+        return FileResponse(path, headers={"Cache-Control": "private, no-store"})
+    return RedirectResponse(source, status_code=status.HTTP_302_FOUND, headers={"Cache-Control": "private, no-store"})
 
 
 @router.get("/me/courses/{course_id}/progress", response_model=list[ProgressOut])

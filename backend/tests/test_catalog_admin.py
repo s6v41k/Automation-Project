@@ -77,9 +77,18 @@ def test_lessons_append_and_totals_follow(client, internal_headers):
     assert row["total_duration"] == 60
 
 
-def test_video_url_must_be_http_or_site_relative(client, internal_headers):
+def test_video_url_must_be_http_or_in_the_media_folder(client, internal_headers):
     course = _new_course(client, internal_headers)
-    for bad in ("javascript:alert(1)", "//evil.example/x.mp4", "ftp://x/y", "https://a b/c.mp4", "data:video/mp4;base64,AAA"):
+    bad_urls = (
+        "javascript:alert(1)",
+        "//evil.example/x.mp4",
+        "ftp://x/y",
+        "https://a b/c.mp4",
+        "data:video/mp4;base64,AAA",
+        "/demo/lesson.webm",
+        "/media/../secrets.txt",
+    )
+    for bad in bad_urls:
         res = client.post(
             f"/internal/courses/{course['id']}/lessons",
             json={"title": "T", "duration_seconds": 60, "video_url": bad},
@@ -88,8 +97,8 @@ def test_video_url_must_be_http_or_site_relative(client, internal_headers):
         assert res.status_code == 422, bad
     ok = _add_lesson(client, internal_headers, course["id"], video_url="https://cdn.example/v/1.mp4")
     assert ok["video_url"] == "https://cdn.example/v/1.mp4"
-    rel = _add_lesson(client, internal_headers, course["id"], video_url="/demo/lesson.webm")
-    assert rel["video_url"] == "/demo/lesson.webm"
+    rel = _add_lesson(client, internal_headers, course["id"], video_url="/media/demo-lesson.webm")
+    assert rel["video_url"] == "/media/demo-lesson.webm"
     cleared = client.patch(f"/internal/lessons/{ok['id']}", json={"video_url": "  "}, headers=internal_headers)
     assert cleared.json()["video_url"] is None
 
