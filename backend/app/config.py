@@ -50,10 +50,17 @@ PRODUCT_RENEWAL_DAYS = {"monthly": 30, "yearly": 365, "team": 365}
 PAYMENT_IBAN = os.environ.get("PAYMENT_IBAN", "")
 PAYMENT_BENEFICIARY = os.environ.get("PAYMENT_BENEFICIARY", "")
 
+# Card payments through Stripe Checkout. Both keys empty = the feature is off and
+# customers only see the bank-transfer instructions. Keys come from the Stripe
+# dashboard (the webhook secret from the endpoint pointing at POST /webhooks/stripe).
+STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+PAYMENT_CURRENCY = "eur"
+
 # Version of the Terms of Service / Privacy Policy a user accepted at signup
 # or checkout. Must match LEGAL_VERSION in frontend/src/config/company.js —
 # bump both together whenever the legal pages change materially.
-TERMS_VERSION = "2026-12-18"
+TERMS_VERSION = "2026-12-19"
 
 # Simple in-memory rate limits (see app/rate_limit.py) — per-process, so this
 # resets on restart, which is fine for a single-container dev deployment.

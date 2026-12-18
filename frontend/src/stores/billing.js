@@ -6,7 +6,8 @@ export const useBillingStore = defineStore("billing", {
   state: () => ({
     products: [],
     orders: [],
-    // Where to send the bank transfer — null fields until it's configured.
+    // Where to send the bank transfer — null fields until it's configured —
+    // and whether paying by card is switched on.
     paymentInfo: null,
   }),
 
@@ -41,6 +42,14 @@ export const useBillingStore = defineStore("billing", {
     downloadInvoice(orderId) {
       const auth = useAuthStore();
       return apiDownload(`/orders/${orderId}/invoice.pdf`, { token: auth.token });
+    },
+
+    // Hands the customer over to Stripe's payment page. The page we come back to
+    // proves nothing: the plan starts when Stripe's webhook reaches the server.
+    async payByCard(orderId) {
+      const auth = useAuthStore();
+      const { url } = await apiFetch(`/orders/${orderId}/checkout`, { method: "POST", token: auth.token });
+      window.location.assign(url);
     },
 
     async cancel(orderId) {

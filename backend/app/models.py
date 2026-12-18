@@ -210,6 +210,9 @@ class Invoice(Base):
     status: Mapped[InvoiceStatus] = mapped_column(
         Enum(InvoiceStatus), nullable=False, default=InvoiceStatus.unpaid
     )
+    # The Stripe Checkout session of the latest card attempt; NULL for invoices
+    # paid (or still to be paid) by bank transfer. Kept for support and refunds.
+    stripe_session_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     order: Mapped["Order | None"] = relationship(back_populates="invoices")
     bank_transactions: Mapped[list["BankTransaction"]] = relationship(back_populates="matched_invoice")

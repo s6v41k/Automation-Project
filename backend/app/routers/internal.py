@@ -3,7 +3,8 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.config import FRONTEND_URL, GRACE_PERIOD_DAYS, PRODUCT_RENEWAL_DAYS
+from app.billing import settle_invoice
+from app.config import FRONTEND_URL, GRACE_PERIOD_DAYS
 from app.database import get_db
 from app.metrics import (
     accounts_deactivated_total,
@@ -128,23 +129,6 @@ def payment_candidates(payment_id: int, db: Session = Depends(get_db)):
     )
 
 
-def _activate_user_from_paid_invoice(db: Session, invoice: Invoice) -> None:
-    """A paid invoice from a live checkout order activates/extends the
-    matching User. Historical orders (imported from the original Excel
-    export) have no user_id and are left alone, same as before this existed.
-    """
-    if not invoice.order or not invoice.order.user_id:
-        return
-    user = db.query(User).filter(User.id == invoice.order.user_id).first()
-    if not user:
-        return
-    user.active = True
-    renewal_days = PRODUCT_RENEWAL_DAYS.get(invoice.order.product)
-    if renewal_days:
-        base = user.end_date if user.end_date and user.end_date > date.today() else date.today()
-        user.end_date = base + timedelta(days=renewal_days)
-
-
 @router.post("/payments/{payment_id}/match")
 def match_payment(payment_id: int, payload: MatchPaymentRequest, db: Session = Depends(get_db)):
     txn = db.query(BankTransaction).filter(BankTransaction.id == payment_id).first()
@@ -161,8 +145,7 @@ def match_payment(payment_id: int, payload: MatchPaymentRequest, db: Session = D
 
     txn.matched_invoice_id = invoice.id
     if invoice.status != InvoiceStatus.mismatched:
-        invoice.status = InvoiceStatus.paid
-        _activate_user_from_paid_invoice(db, invoice)
+        settle_invoice(db, invoice)
     db.commit()
     payments_matched_total.labels(source=payload.source).inc()
     return {"status": "matched", "transaction_id": txn.id, "invoice_id": invoice.id}

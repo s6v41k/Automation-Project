@@ -143,6 +143,12 @@ import { COMPANY } from "../../config/company";
       form. We never send passwords, login data or what you watch.
     </p>
     <p>
+      If you choose to pay by card, <strong>Stripe</strong> processes the payment on its own page. Stripe
+      receives your email address, the amount and the invoice number, plus the card details you enter there. We
+      never see your card number; we only learn whether the payment succeeded. Paying by bank transfer involves
+      no one but your bank and ours.
+    </p>
+    <p>
       We may also share data with professional advisers such as accountants or lawyers where needed, under
       a duty of confidentiality, and with authorities where the law requires it.
     </p>

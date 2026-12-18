@@ -124,6 +124,16 @@ endpoints — they don't duplicate any business logic.
   order can be cancelled. A payment matched to the invoice (by n8n, a human
   on the ops dashboard, or an AI client via MCP) activates the account and
   extends its `end_date`.
+- **Card payments (Stripe, optional)**: set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`
+  and unpaid orders get a "Pay by card" button. `POST /orders/{id}/checkout` opens a Stripe Checkout
+  session for the invoice total (card details never touch our servers). Only Stripe's signed webhook
+  (`POST /webhooks/stripe`, events `checkout.session.completed` and `...async_payment_succeeded`) marks
+  the invoice paid and starts the plan, the same way a matched bank payment does. Repeated events are
+  harmless; a wrong amount puts the invoice "under review"; money that arrives for an order the customer
+  cancelled is logged for a manual refund. With the keys empty the feature is off and the API behaves
+  as before. To try it for real: use a Stripe *test* key, and forward events with `stripe listen
+  --forward-to localhost:8000/webhooks/stripe` (it prints the webhook secret). Tested here with a
+  stand-in for Stripe's API and signed test events, not against Stripe itself.
 - **Catalogue management**: the `/admin` dashboard (internal key) has a "Courses and lessons" section:
   create a course (always a draft), edit lessons (title, length `m:ss`, video URL, summary), reorder
   and delete them, then publish or retire the course. A course can't be published without lessons;

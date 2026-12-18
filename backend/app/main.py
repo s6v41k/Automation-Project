@@ -10,7 +10,17 @@ from app.database import get_db
 from app.deps import get_current_user
 from app.migrate import upgrade_database
 from app.models import Course, CourseStatus, User
-from app.routers import account, auth, catalog_admin, certificates, internal, learn, orders, support
+from app.routers import (
+    account,
+    auth,
+    catalog_admin,
+    certificates,
+    internal,
+    learn,
+    orders,
+    payments,
+    support,
+)
 from app.schemas import CourseOut, MeOut
 
 
@@ -37,6 +47,7 @@ app.include_router(auth.router)
 app.include_router(account.router)
 app.include_router(internal.router)
 app.include_router(orders.router)
+app.include_router(payments.router)
 app.include_router(learn.router)
 app.include_router(certificates.router)
 app.include_router(catalog_admin.router)

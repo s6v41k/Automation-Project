@@ -29,11 +29,15 @@ def test_list_products_shows_net_vat_and_total(client):
 def test_payment_info_is_empty_until_configured(client, monkeypatch):
     monkeypatch.setattr("app.routers.orders.PAYMENT_IBAN", "")
     monkeypatch.setattr("app.routers.orders.PAYMENT_BENEFICIARY", "")
-    assert client.get("/payment-info").json() == {"beneficiary": None, "iban": None}
+    assert client.get("/payment-info").json() == {"beneficiary": None, "iban": None, "card_enabled": False}
 
     monkeypatch.setattr("app.routers.orders.PAYMENT_IBAN", "BE68 5390 0754 7034")
     monkeypatch.setattr("app.routers.orders.PAYMENT_BENEFICIARY", "LoopCasts BV")
-    assert client.get("/payment-info").json() == {"beneficiary": "LoopCasts BV", "iban": "BE68 5390 0754 7034"}
+    assert client.get("/payment-info").json() == {
+        "beneficiary": "LoopCasts BV",
+        "iban": "BE68 5390 0754 7034",
+        "card_enabled": False,
+    }
 
 
 def test_my_orders_requires_auth(client):

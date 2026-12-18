@@ -17,6 +17,7 @@ from app.deps import get_current_user
 from app.email import send_order_confirmation_email, send_safely
 from app.invoice_pdf import render_invoice_pdf
 from app.models import Invoice, InvoiceStatus, Order, User, utcnow_naive
+from app.routers.payments import card_payments_enabled
 from app.schemas import CreateOrderRequest, OrderOut, ProductOut
 
 logger = logging.getLogger(__name__)
@@ -26,6 +27,7 @@ router = APIRouter()
 class PaymentInfoOut(BaseModel):
     beneficiary: str | None
     iban: str | None
+    card_enabled: bool
 
 
 def _next_invoice_number(db: Session, year: str) -> str:
@@ -76,7 +78,9 @@ def list_products():
 
 @router.get("/payment-info", response_model=PaymentInfoOut)
 def payment_info():
-    return PaymentInfoOut(beneficiary=PAYMENT_BENEFICIARY or None, iban=PAYMENT_IBAN or None)
+    return PaymentInfoOut(
+        beneficiary=PAYMENT_BENEFICIARY or None, iban=PAYMENT_IBAN or None, card_enabled=card_payments_enabled()
+    )
 
 
 @router.get("/orders/me", response_model=list[OrderOut])

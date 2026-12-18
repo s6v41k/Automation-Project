@@ -107,3 +107,7 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
 12. **Backups:** dumps in `./backups` contain every table, including personal data, for 14 days (Privacy §8). Move
    them off-site and encrypt them in production, and keep the 14 days in step with the policy. After restoring a
    backup, re-run the account deletions requested since it was taken.
+13. **Card payments (Stripe):** off until the keys are set. Stripe is listed as a subprocessor and in Privacy §4
+   (that is why the legal version was bumped to 2026-12-19). Before going live: create the Stripe account in
+   the company's name, register the webhook endpoint, test with Stripe's test cards, and check Stripe's
+   Data Processing Agreement and the refund process (a refund in Stripe does not yet reverse the plan here).

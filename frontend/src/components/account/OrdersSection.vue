@@ -10,6 +10,7 @@ import Icon from "../ui/Icon.vue";
 const billing = useBillingStore();
 const toasts = useToastStore();
 const cancellingId = ref(null);
+const payingId = ref(null);
 const downloadingId = ref(null);
 const error = ref(null);
 
@@ -31,6 +32,17 @@ async function downloadInvoice(order) {
     error.value = err instanceof ApiError ? err.message : "Could not download the invoice.";
   } finally {
     downloadingId.value = null;
+  }
+}
+
+async function payByCard(order) {
+  error.value = null;
+  payingId.value = order.id;
+  try {
+    await billing.payByCard(order.id);
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : "Could not open the card payment page.";
+    payingId.value = null;
   }
 }
 
@@ -80,28 +92,40 @@ async function cancel(order) {
                 {{ (STATUS[o.invoice_status] ?? { label: "—" }).label }}
               </span>
             </td>
-            <td class="space-x-2 whitespace-nowrap text-right">
-              <button
-                v-if="o.invoice_number && o.invoice_status !== 'cancelled'"
-                type="button"
-                :disabled="downloadingId === o.id"
-                :aria-label="`Download invoice ${o.invoice_number} as PDF`"
-                class="btn btn-ghost btn-sm"
-                @click="downloadInvoice(o)"
-              >
-                <Icon name="download" class="h-3.5 w-3.5" />
-                PDF
-              </button>
-              <button
-                v-if="o.invoice_status === 'unpaid'"
-                type="button"
-                :disabled="cancellingId === o.id"
-                :aria-label="`Cancel order ${o.invoice_number}`"
-                class="btn btn-ghost btn-sm"
-                @click="cancel(o)"
-              >
-                {{ cancellingId === o.id ? "Cancelling…" : "Cancel order" }}
-              </button>
+            <td class="text-right">
+              <div class="flex flex-wrap justify-end gap-2">
+                <button
+                  v-if="o.invoice_number && o.invoice_status !== 'cancelled'"
+                  type="button"
+                  :disabled="downloadingId === o.id"
+                  :aria-label="`Download invoice ${o.invoice_number} as PDF`"
+                  class="btn btn-ghost btn-sm"
+                  @click="downloadInvoice(o)"
+                >
+                  <Icon name="download" class="h-3.5 w-3.5" />
+                  PDF
+                </button>
+                <button
+                  v-if="o.invoice_status === 'unpaid' && billing.paymentInfo?.card_enabled"
+                  type="button"
+                  :disabled="payingId === o.id"
+                  :aria-label="`Pay order ${o.invoice_number} by card`"
+                  class="btn btn-primary btn-sm"
+                  @click="payByCard(o)"
+                >
+                  {{ payingId === o.id ? "Opening…" : "Pay by card" }}
+                </button>
+                <button
+                  v-if="o.invoice_status === 'unpaid'"
+                  type="button"
+                  :disabled="cancellingId === o.id"
+                  :aria-label="`Cancel order ${o.invoice_number}`"
+                  class="btn btn-ghost btn-sm"
+                  @click="cancel(o)"
+                >
+                  {{ cancellingId === o.id ? "Cancelling…" : "Cancel order" }}
+                </button>
+              </div>
             </td>
           </tr>
           <tr v-if="billing.orders.length === 0">

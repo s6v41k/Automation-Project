@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "../stores/auth";
 import { useBillingStore } from "../stores/billing";
+import { useToastStore } from "../stores/toast";
 import LearningSection from "../components/account/LearningSection.vue";
 import CertificatesSection from "../components/account/CertificatesSection.vue";
 import PlansSection from "../components/account/PlansSection.vue";
@@ -15,6 +16,7 @@ import Icon from "../components/ui/Icon.vue";
 
 const auth = useAuthStore();
 const billing = useBillingStore();
+const toasts = useToastStore();
 const route = useRoute();
 const router = useRouter();
 
@@ -38,9 +40,38 @@ async function load() {
   } finally {
     loading.value = false;
   }
+  settleCardReturn();
   // Arriving via a link like /account#data: the section only exists now.
   await nextTick();
   if (route.hash) document.querySelector(route.hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// Back from Stripe's payment page. The plan starts when Stripe's webhook reaches
+// the server, a moment after the customer lands here, so look again a few times.
+async function settleCardReturn() {
+  const result = route.query.payment;
+  if (!result) return;
+  router.replace({ query: {}, hash: route.hash });
+  if (result === "cancelled") {
+    toasts.info("Card payment cancelled. Your order is still open.");
+    return;
+  }
+  toasts.info("Thanks! Confirming your payment…");
+  const unpaid = () => billing.orders.filter((o) => o.invoice_status === "unpaid").length;
+  const before = unpaid();
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    try {
+      await Promise.all([auth.fetchMe(), billing.fetchMyOrders()]);
+    } catch {
+      return;
+    }
+    if (unpaid() < before) {
+      toasts.success("Payment received. Your plan is active.");
+      return;
+    }
+  }
+  toasts.info("Your payment is still being confirmed. It will show up here shortly.");
 }
 
 onMounted(load);

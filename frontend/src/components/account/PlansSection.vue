@@ -24,6 +24,7 @@ const error = ref(null);
 const placed = ref(null);
 const placedCheck = ref(null);
 const downloadingInvoice = ref(false);
+const payingByCard = ref(false);
 const invoiceError = ref(null);
 const { el: formEl, shake } = useShake();
 
@@ -49,6 +50,17 @@ async function placeOrder() {
     shake();
   } finally {
     placing.value = false;
+  }
+}
+
+async function payPlacedByCard() {
+  invoiceError.value = null;
+  payingByCard.value = true;
+  try {
+    await billing.payByCard(placed.value.id);
+  } catch (err) {
+    invoiceError.value = err instanceof ApiError ? err.message : "Could not open the card payment page.";
+    payingByCard.value = false;
   }
 }
 
@@ -154,8 +166,12 @@ async function copyReference() {
         </dl>
 
         <ul class="mt-5 list-disc space-y-1 pl-5 text-sm text-ink-soft marker:text-accent">
-          <li>You'll get an invoice by email and pay it by bank transfer.</li>
-          <li>Your plan starts once we've matched your payment (payments are processed daily).</li>
+          <li v-if="billing.paymentInfo?.card_enabled">You'll get an invoice by email and pay it by card or bank transfer.</li>
+          <li v-else>You'll get an invoice by email and pay it by bank transfer.</li>
+          <li>
+            Your plan starts once we've matched your payment (bank transfers are processed daily; card payments
+            start within moments).
+          </li>
           <li>It does not renew automatically, and you can cancel this order until it's paid.</li>
           <li v-if="selected.product === 'team'">
             For team licences, our
@@ -191,7 +207,15 @@ async function copyReference() {
           <div ref="placedCheck" class="shrink-0"><SuccessCheck /></div>
           <div class="min-w-0 flex-1 text-sm text-ink-soft">
             <h3 class="font-display text-lg font-semibold text-ink">Order placed — invoice {{ placed.invoice_number }}</h3>
-            <p class="mt-2">Pay <strong class="font-mono text-ink">{{ formatPrice(placed.total) }}</strong> by bank transfer:</p>
+            <div v-if="billing.paymentInfo?.card_enabled" class="mt-3">
+              <button type="button" class="btn btn-primary" :disabled="payingByCard" @click="payPlacedByCard">
+                {{ payingByCard ? "Opening…" : `Pay ${formatPrice(placed.total)} by card` }}
+              </button>
+              <p class="mt-3">Or pay by bank transfer instead:</p>
+            </div>
+            <p v-else class="mt-2">
+              Pay <strong class="font-mono text-ink">{{ formatPrice(placed.total) }}</strong> by bank transfer:
+            </p>
 
             <dl v-if="billing.paymentInfo?.iban" class="mt-3 space-y-1.5">
               <div class="flex gap-3">

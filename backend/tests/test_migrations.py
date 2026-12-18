@@ -1,14 +1,19 @@
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect, text
 
 import app.models  # noqa: F401  (registers the tables)
 from app.database import Base
-from app.migrate import BASELINE, upgrade_database
+from app.migrate import _config, upgrade_database
 
 
 def _engine(tmp_path):
     return create_engine(f"sqlite:///{tmp_path}/migrations.db")
+
+
+def _head():
+    return ScriptDirectory.from_config(_config()).get_current_head()
 
 
 def _version(engine):
@@ -20,7 +25,7 @@ def test_fresh_database_gets_the_full_schema(tmp_path):
     engine = _engine(tmp_path)
     upgrade_database(engine)
     assert set(Base.metadata.tables) <= set(inspect(engine).get_table_names())
-    assert _version(engine) == BASELINE
+    assert _version(engine) == _head()
 
 
 def test_migrations_match_the_models(tmp_path):
@@ -36,15 +41,18 @@ def test_a_database_from_before_migrations_is_adopted_not_recreated(tmp_path):
     engine = _engine(tmp_path)
     Base.metadata.create_all(engine)  # how the schema used to be made
     with engine.begin() as connection:
+        # ...and without what later migrations add, so the upgrade has work to do
+        connection.execute(text("ALTER TABLE invoices DROP COLUMN stripe_session_id"))
         connection.execute(text("INSERT INTO courses (title, level, status) VALUES ('Kept', 'beginner', 'live')"))
     upgrade_database(engine)
-    assert _version(engine) == BASELINE
+    assert _version(engine) == _head()
     with engine.connect() as connection:
         assert connection.execute(text("SELECT title FROM courses")).scalar() == "Kept"
+    assert "stripe_session_id" in {c["name"] for c in inspect(engine).get_columns("invoices")}
 
 
 def test_running_it_twice_changes_nothing(tmp_path):
     engine = _engine(tmp_path)
     upgrade_database(engine)
     upgrade_database(engine)
-    assert _version(engine) == BASELINE
+    assert _version(engine) == _head()
