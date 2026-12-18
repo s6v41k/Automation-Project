@@ -6,6 +6,7 @@ import { useToastStore } from "../../stores/toast";
 import { ApiError } from "../../api/client";
 import { formatAccessPeriod, formatPrice } from "../../utils/format";
 import { confettiBurst } from "../../utils/confetti";
+import { saveBlob } from "../../utils/download";
 import { useShake } from "../../composables/motion";
 import AppCheckbox from "../ui/AppCheckbox.vue";
 import SwapText from "../ui/SwapText.vue";
@@ -22,6 +23,8 @@ const placing = ref(false);
 const error = ref(null);
 const placed = ref(null);
 const placedCheck = ref(null);
+const downloadingInvoice = ref(false);
+const invoiceError = ref(null);
 const { el: formEl, shake } = useShake();
 
 function select(plan) {
@@ -29,6 +32,7 @@ function select(plan) {
   acceptTerms.value = false;
   error.value = null;
   placed.value = null;
+  invoiceError.value = null;
   nextTick(() => document.getElementById("order-review")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
 }
 
@@ -45,6 +49,19 @@ async function placeOrder() {
     shake();
   } finally {
     placing.value = false;
+  }
+}
+
+async function downloadPlacedInvoice() {
+  invoiceError.value = null;
+  downloadingInvoice.value = true;
+  try {
+    const { blob, filename } = await billing.downloadInvoice(placed.value.id);
+    saveBlob(blob, filename);
+  } catch (err) {
+    invoiceError.value = err instanceof ApiError ? err.message : "Could not download the invoice.";
+  } finally {
+    downloadingInvoice.value = false;
   }
 }
 
@@ -208,7 +225,14 @@ async function copyReference() {
             <p class="mt-3">
               Please include the reference — it's how we match your payment. Your plan starts once we have.
             </p>
-            <button type="button" class="link mt-4 text-sm font-medium" @click="placed = null">Dismiss</button>
+            <div class="mt-4 flex flex-wrap items-center gap-4">
+              <button type="button" class="btn btn-ghost btn-sm" :disabled="downloadingInvoice" @click="downloadPlacedInvoice">
+                <Icon name="download" class="h-3.5 w-3.5" />
+                Download invoice (PDF)
+              </button>
+              <button type="button" class="link text-sm font-medium" @click="placed = null">Dismiss</button>
+            </div>
+            <p v-if="invoiceError" role="alert" class="msg-error mt-2">{{ invoiceError }}</p>
           </div>
         </div>
       </div>

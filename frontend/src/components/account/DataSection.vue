@@ -1,4 +1,5 @@
 <script setup>
+import { saveBlob } from "../../utils/download";
 import { nextTick, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import { useAuthStore } from "../../stores/auth";
@@ -26,14 +27,7 @@ async function download() {
   downloading.value = true;
   try {
     const { blob, filename } = await auth.downloadMyData();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    saveBlob(blob, filename);
     toasts.success("Your data export has been downloaded.");
   } catch (err) {
     downloadError.value = err instanceof ApiError ? err.message : "Could not download your data.";

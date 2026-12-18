@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { apiFetch } from "../api/client";
+import { apiDownload, apiFetch } from "../api/client";
 import { useAuthStore } from "./auth";
 
 export const useBillingStore = defineStore("billing", {
@@ -35,6 +35,12 @@ export const useBillingStore = defineStore("billing", {
       });
       await this.fetchMyOrders();
       return order;
+    },
+
+    // The invoice as a PDF: { blob, filename }.
+    downloadInvoice(orderId) {
+      const auth = useAuthStore();
+      return apiDownload(`/orders/${orderId}/invoice.pdf`, { token: auth.token });
     },
 
     async cancel(orderId) {

@@ -3,11 +3,14 @@ import { ref } from "vue";
 import { useBillingStore } from "../../stores/billing";
 import { useToastStore } from "../../stores/toast";
 import { ApiError } from "../../api/client";
+import { saveBlob } from "../../utils/download";
 import { formatPrice } from "../../utils/format";
+import Icon from "../ui/Icon.vue";
 
 const billing = useBillingStore();
 const toasts = useToastStore();
 const cancellingId = ref(null);
+const downloadingId = ref(null);
 const error = ref(null);
 
 // What the invoice status means for the customer, in plain words.
@@ -17,6 +20,19 @@ const STATUS = {
   mismatched: { label: "Under review", classes: "badge-warn" },
   cancelled: { label: "Cancelled", classes: "badge-muted" },
 };
+
+async function downloadInvoice(order) {
+  error.value = null;
+  downloadingId.value = order.id;
+  try {
+    const { blob, filename } = await billing.downloadInvoice(order.id);
+    saveBlob(blob, filename);
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : "Could not download the invoice.";
+  } finally {
+    downloadingId.value = null;
+  }
+}
 
 async function cancel(order) {
   error.value = null;
@@ -64,7 +80,18 @@ async function cancel(order) {
                 {{ (STATUS[o.invoice_status] ?? { label: "—" }).label }}
               </span>
             </td>
-            <td class="text-right">
+            <td class="space-x-2 whitespace-nowrap text-right">
+              <button
+                v-if="o.invoice_number && o.invoice_status !== 'cancelled'"
+                type="button"
+                :disabled="downloadingId === o.id"
+                :aria-label="`Download invoice ${o.invoice_number} as PDF`"
+                class="btn btn-ghost btn-sm"
+                @click="downloadInvoice(o)"
+              >
+                <Icon name="download" class="h-3.5 w-3.5" />
+                PDF
+              </button>
               <button
                 v-if="o.invoice_status === 'unpaid'"
                 type="button"
