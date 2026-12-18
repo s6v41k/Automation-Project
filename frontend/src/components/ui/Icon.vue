@@ -23,6 +23,8 @@ const PATHS = {
   trash: "M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3",
   lock: "M7 11V7a5 5 0 0 1 10 0v4M6 11h12v9H6z",
   play: "M7 4.5v15l12-7.5-12-7.5Z",
+  chat: "M4 5h16v11H9.5L4 20.5V5Z",
+  send: "M4 12 20 4l-4 16-4-6.5L4 12Zm8 1.5L20 4",
   warn: "M12 4 2.5 20h19L12 4Zm0 6v5m0 3v.01",
 };
 </script>

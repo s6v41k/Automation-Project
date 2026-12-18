@@ -32,6 +32,12 @@ const router = createRouter({
       meta: { requiresAuth: true, title: "Lesson", pageKey: "learn" },
     },
     {
+      path: "/help",
+      name: "help",
+      component: () => import("../views/HelpView.vue"),
+      meta: { title: "Help" },
+    },
+    {
       path: "/login",
       name: "login",
       component: () => import("../views/LoginView.vue"),

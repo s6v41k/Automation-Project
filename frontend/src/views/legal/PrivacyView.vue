@@ -57,6 +57,24 @@ import { COMPANY } from "../../config/company";
         </tr>
         <tr>
           <td>
+            <strong>Support messages:</strong> your email address, subject and message when you use the
+            contact form or ask the help assistant to pass a question to our team
+          </td>
+          <td>To answer you</td>
+          <td>Legitimate interest (answering your request)</td>
+          <td>12 months, then deleted automatically (or with your account)</td>
+        </tr>
+        <tr>
+          <td>
+            <strong>Help assistant chats:</strong> the questions you type into the assistant. They are not
+            linked to your account
+          </td>
+          <td>To answer your question</td>
+          <td>Legitimate interest (helping visitors)</td>
+          <td>We don't store chats; the automation tool that runs the assistant keeps its run log for about 14 days</td>
+        </tr>
+        <tr>
+          <td>
             <strong>Security codes:</strong> one-time login codes and email-verification / password-reset
             links
           </td>
@@ -107,9 +125,12 @@ import { COMPANY } from "../../config/company";
     <p>
       Companies that process data for us (our "subprocessors") are listed on the
       <RouterLink to="/subprocessors">Subprocessors</RouterLink> page. Today that includes <strong>Google</strong>, whose
-      Gemini API we use to suggest which invoice an incoming bank payment belongs to (see section 7). The
-      data sent is the payment (date, amount, payer name, payment reference) and the open invoices it might
-      match — not passwords, login data or what you watch.
+      Gemini API we use (a) to suggest which invoice an incoming bank payment belongs to (see section 7) and (b)
+      to power the help assistant. For (a) the data sent is the payment (date, amount, payer name, payment
+      reference) and the open invoices it might match. For (b) it is the text you type into the assistant and
+      the earlier messages of that chat. Your account is never attached, and the assistant can't see it. Don't
+      type personal details into the assistant: if you need help with your own account or order, use the contact
+      form. We never send passwords, login data or what you watch.
     </p>
     <p>
       We may also share data with professional advisers such as accountants or lawyers where needed, under

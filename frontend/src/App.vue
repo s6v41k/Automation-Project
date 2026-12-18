@@ -4,6 +4,7 @@ import { useAuthStore } from "./stores/auth";
 import ConsentBanner from "./components/ConsentBanner.vue";
 import ToastHost from "./components/ui/ToastHost.vue";
 import UserMenu from "./components/UserMenu.vue";
+import ChatWidget from "./components/help/ChatWidget.vue";
 import BlueprintBackdrop from "./components/ui/BlueprintBackdrop.vue";
 import { COMPANY, LEGAL_LINKS } from "./config/company";
 
@@ -42,6 +43,13 @@ const auth = useAuthStore();
           >
             Courses
           </RouterLink>
+          <RouterLink
+            to="/help"
+            class="hidden text-ink-soft transition-colors hover:text-ink sm:inline"
+            active-class="!text-accent"
+          >
+            Help
+          </RouterLink>
           <UserMenu v-if="auth.isAuthenticated" />
           <template v-else>
             <RouterLink to="/register" class="text-ink-soft transition-colors hover:text-ink">Sign up</RouterLink>
@@ -77,11 +85,14 @@ const auth = useAuthStore();
             {{ COMPANY.supportEmail }}
           </a>
           &middot;
+          <RouterLink to="/help" class="transition-colors hover:text-ink">Help</RouterLink>
+          &middot;
           <RouterLink to="/admin" class="transition-colors hover:text-ink">Staff</RouterLink>
         </p>
       </div>
     </footer>
 
+    <ChatWidget />
     <ConsentBanner />
     <ToastHost />
   </div>

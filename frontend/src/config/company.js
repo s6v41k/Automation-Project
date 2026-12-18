@@ -30,8 +30,8 @@ export const GRACE_PERIOD_DAYS = 5;
 export const SUBPROCESSORS = [
   {
     name: "Google LLC (Gemini API)",
-    purpose: "AI-assisted matching of incoming bank payments to our invoices",
-    data: "Bank-payment details (date, amount, payer name, payment reference) and the open invoices a payment might belong to (invoice number, date, amount). No passwords, login data or course-usage data.",
+    purpose: "AI-assisted matching of incoming bank payments to our invoices, and answering questions typed into the help assistant",
+    data: "Bank-payment details (date, amount, payer name, payment reference) and the open invoices a payment might belong to (invoice number, date, amount). For the assistant: the text of the question and the earlier messages of that chat. No account data is attached. No passwords, login data or course-usage data.",
     location: "Google data centres; may include countries outside the EEA",
   },
 ];
