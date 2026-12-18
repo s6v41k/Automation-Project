@@ -48,6 +48,15 @@ import { COMPANY } from "../../config/company";
         </tr>
         <tr>
           <td>
+            <strong>Learning progress:</strong> which lessons you have completed and where you stopped in
+            each video
+          </td>
+          <td>To resume where you left off and show your progress</td>
+          <td>Contract</td>
+          <td>Until you delete your account</td>
+        </tr>
+        <tr>
+          <td>
             <strong>Security codes:</strong> one-time login codes and email-verification / password-reset
             links
           </td>

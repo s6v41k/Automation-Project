@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "../stores/auth";
 import { useBillingStore } from "../stores/billing";
+import LearningSection from "../components/account/LearningSection.vue";
 import PlansSection from "../components/account/PlansSection.vue";
 import OrdersSection from "../components/account/OrdersSection.vue";
 import PreferencesSection from "../components/account/PreferencesSection.vue";
@@ -117,6 +118,7 @@ function logout() {
         </div>
       </dl>
 
+      <LearningSection />
       <PlansSection />
       <OrdersSection />
       <PreferencesSection />

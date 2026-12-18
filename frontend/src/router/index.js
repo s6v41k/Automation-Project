@@ -24,6 +24,14 @@ const router = createRouter({
       meta: { title: "Course" },
     },
     {
+      path: "/courses/:id/learn/:lessonId?",
+      name: "learn",
+      component: () => import("../views/LearnView.vue"),
+      props: true,
+      // one page key for every lesson, so moving between lessons doesn't replay the page transition
+      meta: { requiresAuth: true, title: "Lesson", pageKey: "learn" },
+    },
+    {
       path: "/login",
       name: "login",
       component: () => import("../views/LoginView.vue"),

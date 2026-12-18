@@ -2,7 +2,7 @@
 import { ref, onMounted } from "vue";
 import { RouterLink } from "vue-router";
 import { apiFetch, ApiError } from "../api/client";
-import { formatDuration } from "../utils/format";
+import { formatClock, formatDuration } from "../utils/format";
 import { useAuthStore } from "../stores/auth";
 import PopNumber from "../components/ui/PopNumber.vue";
 import Icon from "../components/ui/Icon.vue";
@@ -13,14 +13,22 @@ const props = defineProps({
 
 const auth = useAuthStore();
 const course = ref(null);
+const lessons = ref([]);
+const started = ref(false); // has saved progress here: "Continue" instead of "Start"
 const loading = ref(true);
 const error = ref(null);
 
 onMounted(async () => {
   try {
-    course.value = await apiFetch(`/courses/${props.id}`);
+    const [c, list] = await Promise.all([apiFetch(`/courses/${props.id}`), apiFetch(`/courses/${props.id}/lessons`)]);
+    course.value = c;
+    lessons.value = list;
     if (auth.isAuthenticated && !auth.user) {
       await auth.fetchMe().catch(() => {});
+    }
+    if (auth.isAuthenticated) {
+      const mine = await apiFetch(`/me/courses/${props.id}/progress`, { token: auth.token }).catch(() => []);
+      started.value = mine.length > 0;
     }
   } catch (err) {
     error.value = err instanceof ApiError ? err.message : "Could not load this course.";
@@ -85,6 +93,14 @@ onMounted(async () => {
           <p class="flex items-center gap-2 text-sm font-medium text-success">
             <Icon name="check" class="h-5 w-5" /> Included in your {{ auth.user.product }} plan.
           </p>
+          <RouterLink
+            v-if="lessons.length"
+            :to="{ name: 'learn', params: { id: props.id } }"
+            class="btn btn-primary mt-4"
+          >
+            <Icon name="play" class="h-4 w-4" />
+            {{ started ? "Continue course" : "Start course" }}
+          </RouterLink>
         </template>
         <template v-else>
           <p class="text-sm text-ink-soft">
@@ -96,6 +112,20 @@ onMounted(async () => {
           </RouterLink>
         </template>
       </div>
+
+      <section v-if="lessons.length" class="rise mt-10" style="--i: 4" aria-labelledby="lessons-heading">
+        <p class="eyebrow">// Contents</p>
+        <h2 id="lessons-heading" class="font-display mt-1 text-2xl font-bold text-ink">Lessons</h2>
+        <ol class="card mt-4 divide-y divide-rule">
+          <li v-for="l in lessons" :key="l.id" class="flex items-center gap-4 px-5 py-3 text-sm">
+            <span class="w-6 font-mono text-xs text-muted">{{ String(l.position).padStart(2, "0") }}</span>
+            <span class="flex-1 text-ink">{{ l.title }}</span>
+            <span class="font-mono text-xs text-muted">{{ formatClock(l.duration_seconds) }}</span>
+            <Icon v-if="!auth.user?.active" name="lock" class="h-4 w-4 text-muted" />
+            <span v-if="!auth.user?.active" class="sr-only">Plan required</span>
+          </li>
+        </ol>
+      </section>
     </div>
   </div>
 </template>

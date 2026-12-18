@@ -16,7 +16,7 @@ export const COMPANY = {
 // Shown as "Last updated" on every legal page, and recorded against the
 // account at signup. Keep LEGAL_VERSION identical to TERMS_VERSION in
 // backend/app/config.py, and bump both together on any material change.
-export const LEGAL_VERSION = "2026-12-15";
+export const LEGAL_VERSION = "2026-12-18";
 export const LEGAL_UPDATED = "15 December 2026";
 
 export const WITHDRAWAL_DAYS = 14;

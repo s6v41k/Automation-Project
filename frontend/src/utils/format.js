@@ -18,3 +18,12 @@ export function formatPrice(price) {
   if (price == null) return "—";
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR" }).format(price);
 }
+
+// 3725 -> "1:02:05", 95 -> "1:35": lesson lengths and player positions.
+export function formatClock(totalSeconds) {
+  const s = Math.max(0, Math.round(totalSeconds || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+}

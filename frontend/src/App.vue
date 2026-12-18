@@ -54,7 +54,7 @@ const auth = useAuthStore();
     <main id="main" tabindex="-1" class="flex-1 focus:outline-none">
       <RouterView v-slot="{ Component, route }">
         <Transition name="page" mode="out-in">
-          <component :is="Component" :key="route.path" />
+          <component :is="Component" :key="route.meta.pageKey || route.path" />
         </Transition>
       </RouterView>
     </main>
