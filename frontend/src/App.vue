@@ -4,6 +4,7 @@ import { useAuthStore } from "./stores/auth";
 import ConsentBanner from "./components/ConsentBanner.vue";
 import ToastHost from "./components/ui/ToastHost.vue";
 import UserMenu from "./components/UserMenu.vue";
+import BlueprintBackdrop from "./components/ui/BlueprintBackdrop.vue";
 import { COMPANY, LEGAL_LINKS } from "./config/company";
 
 const auth = useAuthStore();
@@ -11,6 +12,7 @@ const auth = useAuthStore();
 
 <template>
   <div class="flex min-h-screen flex-col">
+    <BlueprintBackdrop />
     <a
       href="#main"
       class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[70] focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent"
