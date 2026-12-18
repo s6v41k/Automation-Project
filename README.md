@@ -84,6 +84,14 @@ endpoints — they don't duplicate any business logic.
   accounting law requires), reminder-email preference and a one-click
   unsubscribe link.
 - **Catalog**: courses, course detail.
+- **Learning**: every course has lessons (generated from its video count and
+  length by `python -m app.lessons`, idempotent; replace titles and `video_url`
+  with real content). The lesson list is public, the video URLs and progress
+  endpoints need an *active* plan. The player saves the position every 10 s,
+  resumes where you stopped, marks a lesson done at 90 % watched, and the
+  account page lists courses to continue. Progress is in the data export and
+  erased with the account. `frontend/public/demo/lesson.webm` is a 16 s
+  placeholder clip (our own animation) used by every generated lesson.
 - **Checkout**: fixed-price plans (`single`/`monthly`/`yearly`/`team`, priced
   from the original historical order data), shown as net + VAT = total.
   Ordering needs an explicit consent tick (recorded), creates an order and an

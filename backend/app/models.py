@@ -1,7 +1,18 @@
 import enum
 from datetime import UTC, date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Enum, ForeignKey, Integer, Numeric, String
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -91,6 +102,39 @@ class Course(Base):
         Enum(CourseStatus), nullable=False, default=CourseStatus.draft
     )
     price: Mapped[float | None] = mapped_column(Numeric(8, 2), nullable=True)
+
+
+class Lesson(Base):
+    """One video in a course. Courses only record *how many* videos they have;
+    the lessons are what a customer actually sits down and watches."""
+
+    __tablename__ = "lessons"
+    __table_args__ = (UniqueConstraint("course_id", "position", name="uq_lessons_course_position"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"), nullable=False, index=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)  # 1-based order in the course
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    duration_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Where the file lives (CDN / object storage). Only ever sent to customers
+    # with an active plan; NULL means "not uploaded yet".
+    video_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
+class LessonProgress(Base):
+    """A customer's place in a lesson. Personal data: included in the data
+    export and erased with the account."""
+
+    __tablename__ = "lesson_progress"
+    __table_args__ = (UniqueConstraint("user_id", "lesson_id", name="uq_progress_user_lesson"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    lesson_id: Mapped[int] = mapped_column(ForeignKey("lessons.id"), nullable=False, index=True)
+    position_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive)
 
 
 class Order(Base):

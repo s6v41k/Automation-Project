@@ -52,7 +52,7 @@ PAYMENT_BENEFICIARY = os.environ.get("PAYMENT_BENEFICIARY", "")
 # Version of the Terms of Service / Privacy Policy a user accepted at signup
 # or checkout. Must match LEGAL_VERSION in frontend/src/config/company.js —
 # bump both together whenever the legal pages change materially.
-TERMS_VERSION = "2026-12-15"
+TERMS_VERSION = "2026-12-18"
 
 # Simple in-memory rate limits (see app/rate_limit.py) — per-process, so this
 # resets on restart, which is fine for a single-container dev deployment.
@@ -64,3 +64,7 @@ RATE_LIMIT_PASSWORD_RESET_REQUEST = (3, 60 * 60)  # 3 / hour, keyed by email
 RATE_LIMIT_RESET_PASSWORD = (5, PASSWORD_RESET_TOKEN_MINUTES * 60)  # keyed by token
 RATE_LIMIT_REGISTER = (5, 60 * 60)  # 5 / hour, keyed by client IP
 RATE_LIMIT_RESEND_VERIFICATION = (3, 60 * 60)  # 3 / hour, keyed by email
+
+# Video file used by the generated demo lessons (see app/lessons.py). A real
+# deployment replaces each lesson's video_url with its own CDN/object-storage URL.
+DEMO_VIDEO_URL = os.environ.get("DEMO_VIDEO_URL", "/demo/lesson.webm")

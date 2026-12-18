@@ -17,6 +17,7 @@ import openpyxl
 
 from app.config import GRACE_PERIOD_DAYS, STARTING_POINT_DIR
 from app.database import Base, SessionLocal, engine
+from app.lessons import ensure_lessons
 from app.models import BankTransaction, Course, CourseStatus, Invoice, InvoiceStatus, Order, User
 from app.security import hash_password
 
@@ -473,6 +474,8 @@ def main() -> None:
         seed_users(db)
         log("seeding courses...")
         seed_courses(db)
+        log("generating lessons...")
+        ensure_lessons(db)
         log("seeding orders...")
         invoice_links = seed_orders(db)
         log("seeding invoices...")

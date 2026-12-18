@@ -6,7 +6,7 @@ from app.config import RATE_LIMIT_LOGIN
 from app.database import get_db
 from app.deps import get_current_user
 from app.email import send_account_deleted_email, send_safely
-from app.models import AuthToken, Order, User, utcnow_naive
+from app.models import AuthToken, Lesson, LessonProgress, Order, User, utcnow_naive
 from app.rate_limit import clear_attempts, ensure_not_limited, record_attempt
 from app.schemas import (
     DeleteAccountRequest,
@@ -35,6 +35,13 @@ def export_my_data(response: Response, user: User = Depends(get_current_user), d
         .order_by(Order.id)
         .all()
     )
+    progress = (
+        db.query(LessonProgress, Lesson)
+        .join(Lesson, Lesson.id == LessonProgress.lesson_id)
+        .filter(LessonProgress.user_id == user.id)
+        .order_by(LessonProgress.id)
+        .all()
+    )
     response.headers["Content-Disposition"] = 'attachment; filename="loopcasts-data-export.json"'
     return {
         "exported_at": utcnow_naive().isoformat() + "Z",
@@ -49,6 +56,16 @@ def export_my_data(response: Response, user: User = Depends(get_current_user), d
             "terms_accepted_at": user.terms_accepted_at.isoformat() + "Z" if user.terms_accepted_at else None,
             "terms_version": user.terms_version,
         },
+        "learning_progress": [
+            {
+                "course_id": lesson.course_id,
+                "lesson": lesson.title,
+                "position_seconds": p.position_seconds,
+                "completed_at": p.completed_at.isoformat() + "Z" if p.completed_at else None,
+                "last_updated": p.updated_at.isoformat() + "Z",
+            }
+            for p, lesson in progress
+        ],
         "orders": [
             {
                 "id": o.id,
@@ -105,6 +122,7 @@ def delete_my_account(
 
     email = user.email
     db.query(AuthToken).filter(AuthToken.user_id == user.id).delete()
+    db.query(LessonProgress).filter(LessonProgress.user_id == user.id).delete()
     db.query(Order).filter(Order.user_id == user.id).update({"user_id": None})
     db.delete(user)
     db.commit()

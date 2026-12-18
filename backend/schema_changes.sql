@@ -34,3 +34,8 @@ ALTER TABLE users
   ADD COLUMN email_reminders TINYINT(1) NOT NULL DEFAULT 1;
 ALTER TABLE orders ADD COLUMN consent_at DATETIME NULL;
 ALTER TABLE invoices MODIFY COLUMN status ENUM('unpaid','paid','mismatched','cancelled') NOT NULL;
+
+-- 2026-12-18: lessons and learning progress. The tables are created automatically on API start
+-- (create_all); to fill lessons for an existing database run: docker compose exec api python -m app.lessons
+-- lessons(id, course_id -> courses, position, title, summary, duration_seconds, video_url)
+-- lesson_progress(id, user_id -> users, lesson_id -> lessons, position_seconds, completed_at, updated_at)
