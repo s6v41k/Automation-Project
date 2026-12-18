@@ -137,6 +137,23 @@ class LessonProgress(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive)
 
 
+class Certificate(Base):
+    """Proof that a customer finished every lesson of a course. The name on it is
+    whatever the customer typed when they claimed it (we don't collect names at
+    signup). Anyone holding the code can check it, so it is personal data:
+    exported, and erased with the account."""
+
+    __tablename__ = "certificates"
+    __table_args__ = (UniqueConstraint("user_id", "course_id", name="uq_certificate_user_course"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"), nullable=False)
+    code: Mapped[str] = mapped_column(String(19), unique=True, nullable=False)  # XXXX-XXXX-XXXX-XXXX
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    issued_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive)
+
+
 class SupportTicket(Base):
     """A message to the support team, from the contact form or handed over by the
     assistant. Personal data: kept for SUPPORT_TICKET_RETENTION_DAYS, included in

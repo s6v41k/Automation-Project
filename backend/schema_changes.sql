@@ -42,3 +42,6 @@ ALTER TABLE invoices MODIFY COLUMN status ENUM('unpaid','paid','mismatched','can
 
 -- 2026-12-18: help — support_tickets(id, user_id -> users NULL, email, subject, message, source, created_at)
 -- is created automatically on API start (create_all). Tickets older than 365 days are purged on each new ticket.
+
+-- 2026-12-18: certificates(id, user_id -> users, course_id -> courses, code UNIQUE, name, issued_at,
+-- UNIQUE(user_id, course_id)) is created automatically on API start (create_all). Deleted with the account.

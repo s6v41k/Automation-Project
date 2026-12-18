@@ -6,7 +6,17 @@ from app.config import RATE_LIMIT_LOGIN
 from app.database import get_db
 from app.deps import get_current_user
 from app.email import send_account_deleted_email, send_safely
-from app.models import AuthToken, Lesson, LessonProgress, Order, SupportTicket, User, utcnow_naive
+from app.models import (
+    AuthToken,
+    Certificate,
+    Course,
+    Lesson,
+    LessonProgress,
+    Order,
+    SupportTicket,
+    User,
+    utcnow_naive,
+)
 from app.rate_limit import clear_attempts, ensure_not_limited, record_attempt
 from app.schemas import (
     DeleteAccountRequest,
@@ -49,6 +59,13 @@ def export_my_data(response: Response, user: User = Depends(get_current_user), d
         .order_by(LessonProgress.id)
         .all()
     )
+    certificates = (
+        db.query(Certificate, Course)
+        .join(Course, Course.id == Certificate.course_id)
+        .filter(Certificate.user_id == user.id)
+        .order_by(Certificate.id)
+        .all()
+    )
     tickets = _tickets_of(db, user).order_by(SupportTicket.id).all()
     response.headers["Content-Disposition"] = 'attachment; filename="loopcasts-data-export.json"'
     return {
@@ -73,6 +90,10 @@ def export_my_data(response: Response, user: User = Depends(get_current_user), d
                 "last_updated": p.updated_at.isoformat() + "Z",
             }
             for p, lesson in progress
+        ],
+        "certificates": [
+            {"code": c.code, "course": course.title, "name_on_certificate": c.name, "issued_at": c.issued_at.isoformat() + "Z"}
+            for c, course in certificates
         ],
         "support_messages": [
             {
@@ -141,6 +162,7 @@ def delete_my_account(
     email = user.email
     db.query(AuthToken).filter(AuthToken.user_id == user.id).delete()
     db.query(LessonProgress).filter(LessonProgress.user_id == user.id).delete()
+    db.query(Certificate).filter(Certificate.user_id == user.id).delete()
     _tickets_of(db, user).delete(synchronize_session=False)
     db.query(Order).filter(Order.user_id == user.id).update({"user_id": None})
     db.delete(user)
