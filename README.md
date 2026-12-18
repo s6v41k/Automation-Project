@@ -183,6 +183,21 @@ unsubscribe, accessibility fixes and a dependency/licence audit.
   everything we ship and run, and the vulnerabilities the audit found and
   fixed.
 
+## Backups
+
+The `backup` service dumps the database (`mysqldump --single-transaction`, gzipped) into
+`./backups/` every `BACKUP_INTERVAL_HOURS` (24) and deletes dumps older than `BACKUP_KEEP_DAYS` (14).
+A dump only gets its final name once it is complete and passes `gzip -t`; a failed run is logged,
+writes nothing, and the container turns **unhealthy** (`docker compose ps`) once no dump has
+succeeded for two intervals.
+
+- List: `ls backups/` · logs: `docker compose logs backup`
+- Restore (replaces the current data, stops the API meanwhile, asks you to type `RESTORE`):
+  `scripts/db-restore.sh backups/loopcasts-YYYYMMDD-HHMMSS.sql.gz`
+- Dumps hold personal data and sit next to the database. For production copy them off the machine
+  (object storage, another host) and encrypt them; `backups/` is git-ignored. n8n's own data (its
+  credentials) lives in the `n8n_data` volume and is **not** covered; the workflows are in git.
+
 ## Testing
 
 - Backend: `docker compose exec api pytest` (runs against an isolated

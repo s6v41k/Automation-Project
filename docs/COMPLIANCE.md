@@ -104,3 +104,6 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
 11. **Certificates:** they only certify completing the in-platform lessons (no accreditation is claimed). The
    public verification page shows name, course and date to anyone with the code; the code is random (64 bits) and
    the endpoint is rate-limited, but tell users that sharing a link shares their name.
+12. **Backups:** dumps in `./backups` contain every table, including personal data, for 14 days (Privacy §8). Move
+   them off-site and encrypt them in production, and keep the 14 days in step with the policy. After restoring a
+   backup, re-run the account deletions requested since it was taken.

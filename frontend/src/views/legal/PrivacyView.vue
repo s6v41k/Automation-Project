@@ -197,6 +197,12 @@ import { COMPANY } from "../../config/company";
       session, and access to our systems is restricted to what's needed. We do <strong>not</strong> hold
       SOC 2, ISO 27001 or similar certification, and we don't claim to.
     </p>
+    <p>
+      We keep automatic database backups for <strong>14 days</strong>, so we can recover
+      from a failure. When you delete your account, your data is gone from the live system straight away and
+      disappears from the backups as they expire, at most 14 days later; if we ever have to restore a backup
+      we erase accounts that were already deleted again.
+    </p>
 
     <h2>9. Children</h2>
     <p>This site is not meant for anyone under 16, and we don't knowingly collect their data.</p>
