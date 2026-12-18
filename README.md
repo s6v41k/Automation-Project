@@ -114,6 +114,12 @@ endpoints — they don't duplicate any business logic.
   order can be cancelled. A payment matched to the invoice (by n8n, a human
   on the ops dashboard, or an AI client via MCP) activates the account and
   extends its `end_date`.
+- **Catalogue management**: the `/admin` dashboard (internal key) has a "Courses and lessons" section:
+  create a course (always a draft), edit lessons (title, length `m:ss`, video URL, summary), reorder
+  and delete them, then publish or retire the course. A course can't be published without lessons;
+  its video count and length are derived from the lessons. API: `/internal/courses`,
+  `/internal/lessons/{id}` (`app/routers/catalog_admin.py`). Video URLs must be `https://`, `http://`
+  or a site-relative `/path`.
 - **Certificates**: once every lesson of a course is done, the player offers a certificate
   (`POST /courses/{id}/certificate`, idempotent). The learner types the name to print; the PDF
   (`GET /me/certificates/{code}/pdf`, owner only, `app/certificate_pdf.py`, A4 landscape) carries a

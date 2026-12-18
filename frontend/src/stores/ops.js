@@ -12,6 +12,8 @@ export const useOpsStore = defineStore("ops", {
     lapsed: [],
     unmatched: [],
     candidatesByPayment: {},
+    courses: [],
+    lessonsByCourse: {},
     loading: false,
     error: null,
   }),
@@ -33,6 +35,8 @@ export const useOpsStore = defineStore("ops", {
       this.lapsed = [];
       this.unmatched = [];
       this.candidatesByPayment = {};
+      this.courses = [];
+      this.lessonsByCourse = {};
     },
 
     async _get(path) {
@@ -43,18 +47,24 @@ export const useOpsStore = defineStore("ops", {
       return apiFetch(path, { method: "POST", body, headers: { "x-internal-key": this.key } });
     },
 
+    async _send(method, path, body) {
+      return apiFetch(path, { method, body, headers: { "x-internal-key": this.key } });
+    },
+
     async fetchAll() {
       this.loading = true;
       this.error = null;
       try {
-        const [expiring, lapsed, unmatched] = await Promise.all([
+        const [expiring, lapsed, unmatched, courses] = await Promise.all([
           this._get("/internal/accounts/expiring?within_days=30"),
           this._get("/internal/accounts/lapsed"),
           this._get("/internal/payments/unmatched"),
+          this._get("/internal/courses"),
         ]);
         this.expiring = expiring;
         this.lapsed = lapsed;
         this.unmatched = unmatched;
+        this.courses = courses;
       } catch (err) {
         if (err.status === 403) {
           this.error = "That key was rejected. Check it and try again.";
@@ -83,6 +93,59 @@ export const useOpsStore = defineStore("ops", {
       const rest = { ...this.candidatesByPayment };
       delete rest[paymentId];
       this.candidatesByPayment = rest;
+    },
+
+    // --- catalogue ---------------------------------------------------------
+
+    _replaceCourse(course) {
+      const i = this.courses.findIndex((c) => c.id === course.id);
+      if (i === -1) this.courses = [...this.courses, course];
+      else this.courses = this.courses.map((c) => (c.id === course.id ? course : c));
+    },
+
+    // Lesson edits change the course's video count and length, so reload its row too.
+    async _refreshCourse(courseId) {
+      const courses = await this._get("/internal/courses");
+      this.courses = courses;
+      return courses.find((c) => c.id === courseId);
+    },
+
+    async createCourse(body) {
+      const course = await this._send("POST", "/internal/courses", body);
+      this._replaceCourse(course);
+      return course;
+    },
+
+    async updateCourse(courseId, body) {
+      const course = await this._send("PATCH", `/internal/courses/${courseId}`, body);
+      this._replaceCourse(course);
+      return course;
+    },
+
+    async fetchLessons(courseId) {
+      const lessons = await this._get(`/internal/courses/${courseId}/lessons`);
+      this.lessonsByCourse = { ...this.lessonsByCourse, [courseId]: lessons };
+    },
+
+    async addLesson(courseId, body) {
+      await this._send("POST", `/internal/courses/${courseId}/lessons`, body);
+      await Promise.all([this.fetchLessons(courseId), this._refreshCourse(courseId)]);
+    },
+
+    async updateLesson(courseId, lessonId, body) {
+      await this._send("PATCH", `/internal/lessons/${lessonId}`, body);
+      await Promise.all([this.fetchLessons(courseId), this._refreshCourse(courseId)]);
+    },
+
+    async moveLesson(courseId, lessonId, direction) {
+      const lessons = await this._send("POST", `/internal/lessons/${lessonId}/move?direction=${direction}`);
+      this.lessonsByCourse = { ...this.lessonsByCourse, [courseId]: lessons };
+    },
+
+    async deleteLesson(courseId, lessonId) {
+      const lessons = await this._send("DELETE", `/internal/lessons/${lessonId}`);
+      this.lessonsByCourse = { ...this.lessonsByCourse, [courseId]: lessons };
+      await this._refreshCourse(courseId);
     },
   },
 });

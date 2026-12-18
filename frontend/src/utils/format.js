@@ -27,3 +27,12 @@ export function formatClock(totalSeconds) {
   const sec = String(s % 60).padStart(2, "0");
   return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 }
+
+// "6:28" -> 388, "1:02:05" -> 3725, "12" -> 12 (seconds); null when it isn't a time.
+export function parseClock(text) {
+  const parts = String(text).trim().split(":");
+  if (parts.length > 3 || parts.some((p) => !/^\d+$/.test(p))) return null;
+  const nums = parts.map(Number);
+  if (nums.length > 1 && nums.slice(1).some((n) => n > 59)) return null;
+  return nums.reduce((total, n) => total * 60 + n, 0);
+}
