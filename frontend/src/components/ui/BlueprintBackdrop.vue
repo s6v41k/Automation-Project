@@ -1,21 +1,10 @@
 <script setup>
 // Decorative drafting-sheet furniture that lives in the side margins of wide screens:
-// a zoned border, a vertical flow schematic of the real order pipeline, ASCII notes and a title block.
+// a zoned border and a vertical flow schematic of the real order pipeline.
 // Purely visual (aria-hidden); hidden below 1400px where the margins are too narrow to hold it.
 const ZONES_X = ["1", "2", "3", "4", "5", "6", "7", "8"];
 const ZONES_Y = ["A", "B", "C", "D", "E"];
 
-const REEL = [" .----------.", " | (o)  (o) |", " |  '----'  |", " '----------'"].join("\n");
-
-const NOTES = `GENERAL NOTES
-1. ALL PRICES
-   INCL. VAT.
-2. PLANS DO NOT
-   RENEW BY
-   THEMSELVES.
-3. AN UNPAID
-   ORDER CAN BE
-   CANCELLED.`;
 </script>
 
 <template>
@@ -33,7 +22,7 @@ const NOTES = `GENERAL NOTES
           <path d="M0 0 8 4 0 8z" fill="currentColor" />
         </marker>
       </defs>
-      <g fill="none" stroke="currentColor" stroke-width="1">
+      <g fill="none" stroke="currentColor" stroke-width="1" class="shapes">
         <!-- connectors -->
         <g class="wire" marker-end="url(#bp-arrow)">
           <path d="M60 52V82" />
@@ -73,20 +62,6 @@ const NOTES = `GENERAL NOTES
         <text x="8" y="190" transform="rotate(-90 8 190)" text-anchor="middle">330</text>
       </g>
     </svg>
-
-    <!-- right margin: ASCII art and notes -->
-    <div class="ascii">
-      <pre>{{ REEL }}</pre>
-      <pre class="notes">{{ NOTES }}</pre>
-    </div>
-
-    <!-- title block, bottom right -->
-    <div class="title-block">
-      <div><b>LOOPCASTS BV</b></div>
-      <div>ORDER FLOW</div>
-      <div>SHEET 01/01</div>
-      <div>SCALE 1:1 · REV C</div>
-    </div>
   </div>
 </template>
 
@@ -108,9 +83,7 @@ const NOTES = `GENERAL NOTES
 }
 
 /* the margin available beside the widest (max-w-6xl) layout */
-.flow,
-.ascii,
-.title-block {
+.flow {
   position: fixed;
   width: calc((100vw - 72rem) / 2 - 2rem);
 }
@@ -144,7 +117,17 @@ const NOTES = `GENERAL NOTES
   left: 1.1rem;
   top: 110px;
   height: 65vh;
-  opacity: 0.4;
+  color: rgb(61 220 255 / 0.5);
+}
+
+.shapes rect,
+.shapes > path:not(.wire) {
+  fill: var(--color-paper);
+}
+
+.shapes .wire path,
+.wire {
+  fill: none;
 }
 
 .wire {
@@ -156,36 +139,6 @@ const NOTES = `GENERAL NOTES
   to {
     stroke-dashoffset: -16;
   }
-}
-
-.ascii {
-  right: 1.1rem;
-  top: 110px;
-  opacity: 0.4;
-  white-space: pre;
-}
-
-.ascii pre {
-  margin: 0;
-  font-family: inherit;
-  font-size: 9px;
-  line-height: 1.35;
-}
-
-.notes {
-  margin-top: 2.5rem !important;
-  color: var(--color-ink-soft);
-}
-
-.title-block {
-  right: 1.1rem;
-  bottom: 1.6rem;
-  border: 1px solid rgb(61 220 255 / 0.3);
-  padding: 6px 8px;
-  font-size: 8px;
-  line-height: 1.6;
-  opacity: 0.5;
-  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
