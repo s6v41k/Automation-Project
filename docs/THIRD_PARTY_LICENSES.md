@@ -7,7 +7,7 @@ vulnerability checks on every push.
 
 | Codebase | Licences found (production dependencies) | Copyleft? | Known vulnerabilities |
 |---|---|---|---|
-| Frontend (`frontend/`) | MIT 24, OFL-1.1 1 (the Inter font), BSD-2-Clause 1, BSD-3-Clause 1, ISC 1 | None | 0 (`npm audit --omit=dev`) |
+| Frontend (`frontend/`) | MIT 24, OFL-1.1 3 (the Inter, Space Grotesk and JetBrains Mono fonts), BSD-2-Clause 1, BSD-3-Clause 1, ISC 1 | None | 0 (`npm audit --omit=dev`) |
 | MCP server (`mcp-server/`) | MIT 108, ISC 7, BSD-3-Clause 2, BSD-2-Clause 1 | None | 0 (`npm audit --omit=dev`) |
 | Backend (`backend/`, Python) | MIT, BSD-2/3-Clause, Apache-2.0, ISC, PSF-2.0, Unlicense, MIT-0 | None in what ships (see note) | None known (`pip-audit`) |
 
@@ -47,6 +47,9 @@ file-level copyleft and we use it unmodified anyway.
 - **Inter** (SIL Open Font License 1.1), self-hosted through `@fontsource-variable/inter`. Before this
   audit the site loaded it from Google Fonts on every page view — a third-party request carrying the
   visitor's IP address before any consent. That's gone; the served HTML now makes no third-party calls.
+- **Space Grotesk** and **JetBrains Mono** (both SIL Open Font License 1.1), self-hosted through
+  `@fontsource-variable/space-grotesk` and `@fontsource-variable/jetbrains-mono`. Used for headings and
+  for the monospace labels of the blueprint theme. Same as Inter: bundled with the app, no third-party request.
 - **Favicon**: drawn for this project. There are no stock photos, no raster images, no third-party
   artwork and no logos of customers or other companies anywhere in the app. Seed data uses the reserved
   `.example` domain.

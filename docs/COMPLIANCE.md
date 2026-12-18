@@ -30,10 +30,11 @@ Status as of 2026-12-15. "Done" means it's in the code and was tested; the last 
 | No fake reviews | Done | None exist. |
 | Do not use customer logos without permission | N/A | No logos of anyone appear in the app. |
 | Remove dark patterns / No hidden fees | Fixed | See below. |
-| Unlicensed images and fonts | Done | No images at all; font is Inter under the SIL OFL, self-hosted; favicon drawn for the project. |
+| Unlicensed images and fonts | Done | No images at all; fonts are Inter, Space Grotesk and JetBrains Mono under the SIL OFL, all self-hosted; favicon drawn for the project. |
 | Check package licences / audit third-party SDKs | Done | `docs/THIRD_PARTY_LICENSES.md`. The frontend has no third-party SDKs. The only outside party that receives personal data is Google (Gemini, server-side), disclosed. Found and fixed real CVEs in the process; CI now audits dependencies. |
 | Alt text | Done (no raster images) | Decorative icons are `aria-hidden`; the favicon is labelled. Every form control has a real label (several had placeholders only). Also added: skip-to-content link, per-page `<title>`s, named landmarks, `role="alert"/"status"` on messages. |
-| Fix colour contrast | Done, measured | WCAG ratios computed from the actual Tailwind v4 palette. Fixed: `slate-400` text (2.63:1) and `slate-300` placeholder (1.48:1) → `slate-500` (4.77:1); `emerald-600` text (3.67:1) → `emerald-700` (5.37:1); input borders `slate-300` (1.48:1, needs 3:1) → `slate-500`. |
+| Fix colour contrast | Done, measured | WCAG ratios computed from the actual palette of the dark "blueprint" theme (design tokens in `frontend/src/style.css`). All text pairs are above 4.5:1 (body text on the sheet and panels 8-15:1, muted text on the lightest panel 5.76:1, status colours on their tinted notice backgrounds 6.3-8.2:1). The weakest non-text pair is the strong border on a panel at 4.31:1 (3:1 required). Earlier fixes (light-theme greys, input borders) were superseded by the retheme and re-measured. |
+| Motion and animation | Done | Every animation (page transitions, tilt, confetti, count-up, shimmer, skeleton) is disabled or reduced under `prefers-reduced-motion` (CSS block plus JS gating). Nothing flashes more than 3 times a second. Toasts are in an `aria-live` region and pause on hover/focus; after each route change focus moves to `#main`. Animated text keeps a plain-text `aria-label`. |
 
 ### Dark patterns and hidden fees: what changed
 
@@ -91,5 +92,5 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
    in-memory rate limiter (needs Redis once there's more than one process), no backups, no migration tool
    (`backend/schema_changes.sql` records the manual changes), and `/admin` + the MCP server are protected
    by one shared key with no per-person login or audit log.
-9. **Not verified in a browser or with assistive technology.** Contrast is measured; labels, landmarks and
-   ARIA were done by reading the code. Run axe/Lighthouse and a quick keyboard + screen-reader pass.
+9. **Not verified in a browser or with assistive technology.** Contrast is measured and layouts were checked in headless-browser screenshots (desktop and 390px mobile), but the animations were not
+   judged by eye; labels, landmarks and ARIA were done by reading the code. Run axe/Lighthouse and a quick keyboard + screen-reader pass.
