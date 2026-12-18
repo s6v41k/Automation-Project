@@ -15,7 +15,8 @@ import random
 from sqlalchemy.orm import Session
 
 from app.config import DEMO_VIDEO_URL
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal
+from app.migrate import upgrade_database
 from app.models import Course, CourseStatus, Lesson
 
 OUTLINE = [
@@ -82,6 +83,6 @@ def ensure_lessons(db: Session) -> int:
 
 
 if __name__ == "__main__":
-    Base.metadata.create_all(bind=engine)
+    upgrade_database()
     with SessionLocal() as session:
         print(f"[lessons] created lessons for {ensure_lessons(session)} courses")

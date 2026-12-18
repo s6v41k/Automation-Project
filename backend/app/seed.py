@@ -16,8 +16,9 @@ from pathlib import Path
 import openpyxl
 
 from app.config import GRACE_PERIOD_DAYS, STARTING_POINT_DIR
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal
 from app.lessons import ensure_lessons
+from app.migrate import upgrade_database
 from app.models import BankTransaction, Course, CourseStatus, Invoice, InvoiceStatus, Order, User
 from app.security import hash_password
 
@@ -467,7 +468,7 @@ def main() -> None:
     if not LOOPCASTS_DIR.exists():
         raise SystemExit(f"starting-point data not found at {LOOPCASTS_DIR}")
 
-    Base.metadata.create_all(bind=engine)
+    upgrade_database()
     db = SessionLocal()
     try:
         log("seeding users...")

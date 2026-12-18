@@ -1,14 +1,11 @@
--- Schema changes applied by hand: this project has no migration tool.
+-- FROZEN. Schema changes are now Alembic migrations (backend/migrations/versions); the API applies
+-- them on startup and adopts an older database as the "0001" baseline automatically.
 --
--- A brand-new database doesn't need this file — the API creates the current
--- schema on startup (Base.metadata.create_all). It's for upgrading a database
--- that was created by an older version. Run each block once, in order:
+-- This file is only the history of what was applied by hand BEFORE that, kept so you can see how an
+-- old database got to the baseline. Don't add to it: after changing app/models.py run
+--   docker compose exec api alembic revision --autogenerate -m "what changed"
+-- review the generated file, and commit it.
 --
---   docker compose exec -T mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < backend/schema_changes.sql
---
--- (not idempotent: re-running a block that already applied fails on the
--- duplicate column, which is harmless but noisy.)
-
 -- 2026-12-02: email verification (new accounts start unverified; everything
 -- already in the table came from a trusted export, so it defaults to verified).
 -- The auth_tokens table itself is created automatically by create_all.

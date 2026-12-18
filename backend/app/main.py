@@ -6,8 +6,9 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy.orm import Session
 
 from app.config import FRONTEND_URL
-from app.database import Base, engine, get_db
+from app.database import get_db
 from app.deps import get_current_user
+from app.migrate import upgrade_database
 from app.models import Course, CourseStatus, User
 from app.routers import account, auth, catalog_admin, certificates, internal, learn, orders, support
 from app.schemas import CourseOut, MeOut
@@ -15,7 +16,7 @@ from app.schemas import CourseOut, MeOut
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    upgrade_database()
     yield
 
 

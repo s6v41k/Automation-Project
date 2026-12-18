@@ -48,6 +48,14 @@ def internal_headers():
 
 
 @pytest.fixture(autouse=True)
+def no_startup_migration(monkeypatch):
+    # The fixtures above build the schema with create_all; running Alembic on every
+    # TestClient start would only slow the suite down. tests/test_migrations.py
+    # exercises the real thing.
+    monkeypatch.setattr("app.main.upgrade_database", lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def no_real_email(monkeypatch):
     # None of the auth flows should try to reach a real SMTP server in tests.
     # Returned as a Mock (not just a no-op) so tests can assert on calls.

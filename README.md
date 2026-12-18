@@ -183,6 +183,21 @@ unsubscribe, accessibility fixes and a dependency/licence audit.
   everything we ship and run, and the vulnerabilities the audit found and
   fixed.
 
+## Database migrations
+
+Alembic (`backend/migrations/`). The API applies pending migrations on startup, so deploying a new
+version upgrades its database; a database from before migrations existed is adopted as the `0001`
+baseline without touching its data. After changing `backend/app/models.py`:
+
+```
+docker compose exec api alembic revision --autogenerate -m "what changed"   # then review the file
+docker compose exec api alembic upgrade head                                 # or just restart the API
+```
+
+`tests/test_migrations.py` fails if the models and the migrations disagree, so a forgotten migration
+is caught in CI. Take a backup (below) before deploying a migration that drops or rewrites data.
+`backend/schema_changes.sql` is the frozen pre-Alembic history.
+
 ## Backups
 
 The `backup` service dumps the database (`mysqldump --single-transaction`, gzipped) into
@@ -211,9 +226,6 @@ succeeded for two intervals.
 
 - Rate limiting is in-memory per-process — fine for this single-container
   dev deployment, would need a shared store (Redis) for anything else.
-- No migration tool (Alembic etc.) — schema changes after the initial
-  `Base.metadata.create_all()` were applied by hand and are recorded in
-  `backend/schema_changes.sql`.
 - The MCP server and the ops dashboard don't have their own auth beyond a
   shared key — acceptable for local dev, not for exposing either publicly.
 
