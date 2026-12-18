@@ -57,6 +57,16 @@ import { COMPANY } from "../../config/company";
         </tr>
         <tr>
           <td>
+            <strong>Certificates:</strong> the name you type when you claim a certificate, the course and
+            the date. Anyone you give the certificate's code or link to can see exactly this, and nothing
+            else about you
+          </td>
+          <td>To issue and verify your certificate</td>
+          <td>Contract</td>
+          <td>Until you delete your account (the certificate then stops verifying)</td>
+        </tr>
+        <tr>
+          <td>
             <strong>Support messages:</strong> your email address, subject and message when you use the
             contact form or ask the help assistant to pass a question to our team
           </td>

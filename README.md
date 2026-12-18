@@ -114,6 +114,12 @@ endpoints — they don't duplicate any business logic.
   order can be cancelled. A payment matched to the invoice (by n8n, a human
   on the ops dashboard, or an AI client via MCP) activates the account and
   extends its `end_date`.
+- **Certificates**: once every lesson of a course is done, the player offers a certificate
+  (`POST /courses/{id}/certificate`, idempotent). The learner types the name to print; the PDF
+  (`GET /me/certificates/{code}/pdf`, owner only, `app/certificate_pdf.py`, A4 landscape) carries a
+  `XXXX-XXXX-XXXX-XXXX` code and a QR code to the public page `/certificates/{code}`
+  (`GET /certificates/{code}`, rate-limited, shows only name, course and date). Listed in the
+  account page; exported with the account data and erased with it.
 - **Invoices**: `GET /orders/{id}/invoice.pdf` (owner only; 409 for a cancelled
   order) renders the invoice with reportlab (`app/invoice_pdf.py`): the same
   numbers as the order screen, a PAID / PAYMENT DUE tag, and bank details with

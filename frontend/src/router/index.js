@@ -32,6 +32,13 @@ const router = createRouter({
       meta: { requiresAuth: true, title: "Lesson", pageKey: "learn" },
     },
     {
+      path: "/certificates/:code",
+      name: "certificate-verify",
+      component: () => import("../views/CertificateVerifyView.vue"),
+      props: true,
+      meta: { title: "Certificate check" },
+    },
+    {
       path: "/help",
       name: "help",
       component: () => import("../views/HelpView.vue"),

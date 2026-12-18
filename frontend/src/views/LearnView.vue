@@ -6,6 +6,7 @@ import { useAuthStore } from "../stores/auth";
 import { useToastStore } from "../stores/toast";
 import { confettiBurst } from "../utils/confetti";
 import { formatClock } from "../utils/format";
+import CertificatePanel from "../components/CertificatePanel.vue";
 import Icon from "../components/ui/Icon.vue";
 
 const props = defineProps({
@@ -42,6 +43,7 @@ const doneCount = computed(() => outline.value.filter((l) => isDone(l.id)).lengt
 const percent = computed(() => (outline.value.length ? Math.round((doneCount.value / outline.value.length) * 100) : 0));
 const index = computed(() => outline.value.findIndex((l) => l.id === currentId.value));
 const nextLesson = computed(() => (index.value >= 0 ? outline.value[index.value + 1] : null));
+const courseDone = computed(() => outline.value.length > 0 && doneCount.value === outline.value.length);
 const prevLesson = computed(() => (index.value > 0 ? outline.value[index.value - 1] : null));
 
 const lessonRoute = (l) => ({ name: "learn", params: { id: props.id, lessonId: l.id } });
@@ -251,6 +253,8 @@ onBeforeUnmount(() => {
             </RouterLink>
             <RouterLink v-else :to="`/courses/${props.id}`" class="btn btn-ghost">Back to course</RouterLink>
           </div>
+
+          <CertificatePanel v-if="courseDone" :course-id="Number(props.id)" class="mt-8" />
         </template>
       </section>
 
