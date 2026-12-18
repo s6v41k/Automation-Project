@@ -81,3 +81,12 @@ SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "support@loopcasts.example")
 N8N_ASSISTANT_URL = os.environ.get("N8N_ASSISTANT_URL", "http://n8n:5678/webhook/support-assistant")
 N8N_TICKET_URL = os.environ.get("N8N_TICKET_URL", "http://n8n:5678/webhook/support-ticket")
 SUPPORT_TICKET_RETENTION_DAYS = 365
+
+# Seller details printed on invoices. Real registration details can't be invented:
+# leave a value empty and that line is simply left off the invoice. A legally valid
+# Belgian invoice needs at least the company's name, address and VAT number, so set
+# all of them before real customers are invoiced (see docs/COMPLIANCE.md).
+COMPANY_NAME = os.environ.get("COMPANY_NAME", "LoopCasts BV")
+COMPANY_ADDRESS = [line.strip() for line in os.environ.get("COMPANY_ADDRESS", "").split("|") if line.strip()]
+COMPANY_VAT_NUMBER = os.environ.get("COMPANY_VAT_NUMBER", "")
+COMPANY_REG_NUMBER = os.environ.get("COMPANY_REG_NUMBER", "")

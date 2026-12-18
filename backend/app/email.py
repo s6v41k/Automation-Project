@@ -8,12 +8,16 @@ from app.config import MAIL_FROM, PAYMENT_BENEFICIARY, PAYMENT_IBAN, SMTP_HOST, 
 logger = logging.getLogger(__name__)
 
 
-def send_email(to: str, subject: str, body: str) -> None:
+def send_email(to: str, subject: str, body: str, attachments: list[tuple[str, bytes, str]] | None = None) -> None:
+    """attachments: (filename, content, "maintype/subtype")."""
     msg = EmailMessage()
     msg["From"] = MAIL_FROM
     msg["To"] = to
     msg["Subject"] = subject
     msg.set_content(body)
+    for filename, content, mime in attachments or []:
+        maintype, _, subtype = mime.partition("/")
+        msg.add_attachment(content, maintype=maintype, subtype=subtype, filename=filename)
 
     with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as smtp:
         smtp.send_message(msg)
@@ -95,7 +99,12 @@ def send_account_deleted_email(to: str) -> None:
 
 
 def send_order_confirmation_email(
-    to: str, invoice_number: str, product: str, amount: float, vat_amount: float
+    to: str,
+    invoice_number: str,
+    product: str,
+    amount: float,
+    vat_amount: float,
+    invoice_pdf: bytes | None = None,
 ) -> None:
     total = amount + vat_amount
     if PAYMENT_IBAN:
@@ -118,5 +127,7 @@ def send_order_confirmation_email(
         "Your plan activates once we've matched your payment (payments are processed daily). "
         "It does not renew automatically — we'll email you before it ends, and nothing is "
         "charged unless you place a new order.\n\n"
-        "Ordered by mistake? You can cancel an unpaid order any time from your account.",
+        "Ordered by mistake? You can cancel an unpaid order any time from your account."
+        + ("\n\nThe invoice is attached as a PDF." if invoice_pdf else ""),
+        attachments=[(f"invoice-{invoice_number}.pdf", invoice_pdf, "application/pdf")] if invoice_pdf else None,
     )

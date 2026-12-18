@@ -1,6 +1,7 @@
+import logging
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -14,9 +15,11 @@ from app.config import (
 from app.database import get_db
 from app.deps import get_current_user
 from app.email import send_order_confirmation_email, send_safely
+from app.invoice_pdf import render_invoice_pdf
 from app.models import Invoice, InvoiceStatus, Order, User, utcnow_naive
 from app.schemas import CreateOrderRequest, OrderOut, ProductOut
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -121,6 +124,11 @@ def create_order(
     db.commit()
     db.refresh(order)
 
+    try:
+        pdf = render_invoice_pdf(order, invoice)
+    except Exception:  # the order is placed either way; the email just goes without the PDF
+        logger.exception("Could not render invoice %s", invoice.invoice_number)
+        pdf = None
     send_safely(
         send_order_confirmation_email,
         user.email,
@@ -128,8 +136,27 @@ def create_order(
         order.product,
         float(invoice.amount),
         float(invoice.vat_amount),
+        pdf,
     )
     return _order_out(order)
+
+
+@router.get("/orders/{order_id}/invoice.pdf")
+def download_invoice(order_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    order = db.query(Order).filter(Order.id == order_id, Order.user_id == user.id).first()
+    invoice = order.invoices[0] if order and order.invoices else None
+    if not invoice:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
+    if invoice.status == InvoiceStatus.cancelled:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This order was cancelled, so it has no invoice.")
+    return Response(
+        content=render_invoice_pdf(order, invoice),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="invoice-{invoice.invoice_number}.pdf"',
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @router.post("/orders/{order_id}/cancel", response_model=OrderOut)

@@ -9,7 +9,7 @@ vulnerability checks on every push.
 |---|---|---|---|
 | Frontend (`frontend/`) | MIT 24, OFL-1.1 3 (the Inter, Space Grotesk and JetBrains Mono fonts), BSD-2-Clause 1, BSD-3-Clause 1, ISC 1 | None | 0 (`npm audit --omit=dev`) |
 | MCP server (`mcp-server/`) | MIT 108, ISC 7, BSD-3-Clause 2, BSD-2-Clause 1 | None | 0 (`npm audit --omit=dev`) |
-| Backend (`backend/`, Python) | MIT, BSD-2/3-Clause, Apache-2.0, ISC, PSF-2.0, Unlicense, MIT-0 | None in what ships (see note) | None known (`pip-audit`) |
+| Backend (`backend/`, Python) | MIT, BSD-2/3-Clause (incl. reportlab, for invoice PDFs), Apache-2.0, ISC, PSF-2.0, Unlicense, MIT-0 | None in what ships (see note) | None known (`pip-audit`) |
 
 (npm's "UNLICENSED" entry in each Node report is our own private package.)
 

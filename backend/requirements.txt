@@ -8,3 +8,4 @@ pyjwt==2.15.1
 email-validator==2.2.0
 openpyxl==3.1.5
 prometheus-fastapi-instrumentator==8.1.1
+reportlab==5.1.3

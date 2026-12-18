@@ -114,6 +114,12 @@ endpoints — they don't duplicate any business logic.
   order can be cancelled. A payment matched to the invoice (by n8n, a human
   on the ops dashboard, or an AI client via MCP) activates the account and
   extends its `end_date`.
+- **Invoices**: `GET /orders/{id}/invoice.pdf` (owner only; 409 for a cancelled
+  order) renders the invoice with reportlab (`app/invoice_pdf.py`): the same
+  numbers as the order screen, a PAID / PAYMENT DUE tag, and bank details with
+  the invoice number as the reference while unpaid. It is also attached to the
+  order confirmation email. Seller details come from `COMPANY_*` in `.env`
+  (empty = line omitted). The account page has a PDF button per order.
 - **Internal ops API** (`/internal/*`, protected by a shared `x-internal-key`
   header): expiring/lapsed accounts, deactivate/reactivate, unmatched
   payments and their invoice candidates, payment matching. This is what the

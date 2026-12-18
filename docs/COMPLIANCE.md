@@ -18,6 +18,7 @@ Status as of 2026-12-15. "Done" means it's in the code and was tested; the last 
 | Collect only needed data | Done | Signup asks for email + password only — no name, phone or address. |
 | User data export | Done | Account page → "Download my data" (`GET /me/export`): account, consent records, learning progress, support messages, every order/invoice/payment tied to the email, including historical orders. |
 | Help assistant and support | Done | The assistant (`/help`, floating chat) answers **only** from the FAQ, can't see or change any account, and hands over to a person for anything specific to an order/account. The chat panel says it is an AI, that it can be wrong, that Google processes the text and not to share passwords. Support messages are kept 12 months (auto-purged), exported and erased with the account. Prompt-injection tested (system-prompt request refused). |
+| Invoices | Done, **needs the seller's details** | Every order has a PDF invoice (account → Purchase history → PDF, and attached to the order email): number, date, customer, net + VAT rate + total, status, bank details and payment reference. Seller name, address, VAT and company numbers come from `COMPANY_*` in `.env`; lines left empty are left off, nothing is invented. Orders placed through the site only know the buyer's email (no name/address/VAT number is collected at checkout yet), so that is what the invoice shows. |
 | User data deletion | Done | Account page → "Delete my account" (`POST /me/delete`, password required). Erases the account, its security tokens, its learning progress and its support messages, signs it out, emails a confirmation. **Invoices/orders are kept, detached from the account** — accounting law requires it and the Privacy Policy says so. |
 | Disclose auto-renewal | Done — there isn't any | Plans don't renew; nothing is ever charged automatically. Stated in the Terms (§5), on every plan card, in the order review, the order email and the reminder email. |
 | Inline user cancellation | Done | Unpaid orders can be cancelled in "Purchase history" (invoice → `cancelled`, never a payment-match candidate). There's no subscription to cancel; deleting the account is inline too, not hidden. |
@@ -96,3 +97,7 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
    by one shared key with no per-person login or audit log.
 9. **Not verified in a browser or with assistive technology.** Contrast is measured and layouts were checked in headless-browser screenshots (desktop and 390px mobile), but the animations were not
    judged by eye; labels, landmarks and ARIA were done by reading the code. Run axe/Lighthouse and a quick keyboard + screen-reader pass.
+10. **Invoices:** set `COMPANY_ADDRESS`, `COMPANY_VAT_NUMBER` and `COMPANY_REG_NUMBER`: a valid Belgian invoice
+   needs the seller's name, address and VAT number, and the checkout should collect the buyer's name, address and
+   (for businesses) VAT number. Confirm with an accountant: VAT rate/reverse charge for EU businesses, invoice
+   wording, and that invoice numbers must be gapless (cancelled orders keep their number).
