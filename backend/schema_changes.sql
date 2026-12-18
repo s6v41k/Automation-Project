@@ -39,3 +39,6 @@ ALTER TABLE invoices MODIFY COLUMN status ENUM('unpaid','paid','mismatched','can
 -- (create_all); to fill lessons for an existing database run: docker compose exec api python -m app.lessons
 -- lessons(id, course_id -> courses, position, title, summary, duration_seconds, video_url)
 -- lesson_progress(id, user_id -> users, lesson_id -> lessons, position_seconds, completed_at, updated_at)
+
+-- 2026-12-18: help — support_tickets(id, user_id -> users NULL, email, subject, message, source, created_at)
+-- is created automatically on API start (create_all). Tickets older than 365 days are purged on each new ticket.

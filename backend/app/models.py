@@ -137,6 +137,23 @@ class LessonProgress(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive)
 
 
+class SupportTicket(Base):
+    """A message to the support team, from the contact form or handed over by the
+    assistant. Personal data: kept for SUPPORT_TICKET_RETENTION_DAYS, included in
+    the data export, erased with the account."""
+
+    __tablename__ = "support_tickets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # NULL when the sender wasn't logged in
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    email: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    subject: Mapped[str] = mapped_column(String(150), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="form")  # form | assistant
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive)
+
+
 class Order(Base):
     __tablename__ = "orders"
 

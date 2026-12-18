@@ -16,8 +16,9 @@ Status as of 2026-12-15. "Done" means it's in the code and was tested; the last 
 | Tick box to accept the TOS | Done | Signup: required, **unticked by default**, links open the documents. Enforced **server-side** (`accept_terms` is a required field), and the accepted version + timestamp are stored on the user. Checkout has its own consent box, stored on the order. |
 | Check form consents | Done | No pre-ticked boxes. No marketing opt-in is collected because we send no marketing. Checkout consent also covers the "start access immediately" request that the 14-day withdrawal rules need. |
 | Collect only needed data | Done | Signup asks for email + password only — no name, phone or address. |
-| User data export | Done | Account page → "Download my data" (`GET /me/export`): account, consent records, learning progress, every order/invoice/payment tied to the email, including historical orders. |
-| User data deletion | Done | Account page → "Delete my account" (`POST /me/delete`, password required). Erases the account, its security tokens and its learning progress, signs it out, emails a confirmation. **Invoices/orders are kept, detached from the account** — accounting law requires it and the Privacy Policy says so. |
+| User data export | Done | Account page → "Download my data" (`GET /me/export`): account, consent records, learning progress, support messages, every order/invoice/payment tied to the email, including historical orders. |
+| Help assistant and support | Done | The assistant (`/help`, floating chat) answers **only** from the FAQ, can't see or change any account, and hands over to a person for anything specific to an order/account. The chat panel says it is an AI, that it can be wrong, that Google processes the text and not to share passwords. Support messages are kept 12 months (auto-purged), exported and erased with the account. Prompt-injection tested (system-prompt request refused). |
+| User data deletion | Done | Account page → "Delete my account" (`POST /me/delete`, password required). Erases the account, its security tokens, its learning progress and its support messages, signs it out, emails a confirmation. **Invoices/orders are kept, detached from the account** — accounting law requires it and the Privacy Policy says so. |
 | Disclose auto-renewal | Done — there isn't any | Plans don't renew; nothing is ever charged automatically. Stated in the Terms (§5), on every plan card, in the order review, the order email and the reminder email. |
 | Inline user cancellation | Done | Unpaid orders can be cancelled in "Purchase history" (invoice → `cancelled`, never a payment-match candidate). There's no subscription to cancel; deleting the account is inline too, not hidden. |
 | Add "Unsubscribe" to emails | Done | The renewal-reminder email carries a one-click link (a POST on a confirm page, so mail scanners can't unsubscribe anyone); also a switch in the account page. Login codes, invoices and security notices are transactional and deliberately always sent. |
@@ -82,7 +83,8 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
 5. **Google Gemini:** as I understand Google's terms, content sent through the *free* Gemini API tier may be
    used to improve Google's products. Payment data (payer names!) shouldn't go through that. Use a paid
    tier or Vertex AI with a data-processing agreement — **verify the current terms** — before real
-   customer data flows.
+   customer data flows. The help assistant sends visitors' typed questions to the same API, so the same
+   applies; it is disclosed in the chat panel itself, in the Privacy Policy and on `/subprocessors`.
 6. **n8n's licence** (Sustainable Use, not open source) needs a yes from the client; see
    `THIRD_PARTY_LICENSES.md`.
 7. **Existing customers from the historical export never accepted these terms** (`terms_accepted_at` is

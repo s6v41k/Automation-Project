@@ -92,6 +92,20 @@ endpoints — they don't duplicate any business logic.
   account page lists courses to continue. Progress is in the data export and
   erased with the account. `frontend/public/demo/lesson.webm` is a 16 s
   placeholder clip (our own animation) used by every generated lesson.
+- **Help**: `GET /faq` (the `/help` page; also the assistant's only source,
+  built from the config so prices and periods can't drift), `POST
+  /assistant/message` and `POST /support/tickets`. The assistant is the
+  `support-assistant` n8n workflow (Gemini): the API sends it the question,
+  chat history and the FAQ text, it answers or sets `escalate`; the widget then
+  offers a pre-filled contact form. A ticket is stored (12 months, then purged)
+  and the `support-ticket` workflow emails the team (reply-to the customer) and
+  sends the customer a fixed acknowledgement. Both webhooks need the internal
+  key; if n8n is down the site still works (tickets are saved, the assistant
+  says it's unavailable). Rate limited per IP/email. Import and publish the
+  workflows with `docker compose exec n8n n8n import:workflow
+  --input=/home/node/workflows/support-assistant.json` (same for
+  `support-ticket`), `n8n publish:workflow --id=support-assistant-loopcasts` (and
+  `support-ticket-loopcasts`), then `docker compose restart n8n`.
 - **Checkout**: fixed-price plans (`single`/`monthly`/`yearly`/`team`, priced
   from the original historical order data), shown as net + VAT = total.
   Ordering needs an explicit consent tick (recorded), creates an order and an

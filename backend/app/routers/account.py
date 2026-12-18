@@ -1,12 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.config import RATE_LIMIT_LOGIN
 from app.database import get_db
 from app.deps import get_current_user
 from app.email import send_account_deleted_email, send_safely
-from app.models import AuthToken, Lesson, LessonProgress, Order, User, utcnow_naive
+from app.models import AuthToken, Lesson, LessonProgress, Order, SupportTicket, User, utcnow_naive
 from app.rate_limit import clear_attempts, ensure_not_limited, record_attempt
 from app.schemas import (
     DeleteAccountRequest,
@@ -18,6 +18,13 @@ from app.schemas import (
 from app.security import decode_unsubscribe_token, verify_password
 
 router = APIRouter()
+
+
+def _tickets_of(db: Session, user: User):
+    # Sent while logged in, or while logged out from the same address: same person.
+    return db.query(SupportTicket).filter(
+        or_(SupportTicket.user_id == user.id, func.lower(SupportTicket.email) == user.email.lower())
+    )
 
 
 @router.get("/me/export")
@@ -42,6 +49,7 @@ def export_my_data(response: Response, user: User = Depends(get_current_user), d
         .order_by(LessonProgress.id)
         .all()
     )
+    tickets = _tickets_of(db, user).order_by(SupportTicket.id).all()
     response.headers["Content-Disposition"] = 'attachment; filename="loopcasts-data-export.json"'
     return {
         "exported_at": utcnow_naive().isoformat() + "Z",
@@ -65,6 +73,16 @@ def export_my_data(response: Response, user: User = Depends(get_current_user), d
                 "last_updated": p.updated_at.isoformat() + "Z",
             }
             for p, lesson in progress
+        ],
+        "support_messages": [
+            {
+                "id": t.id,
+                "sent_at": t.created_at.isoformat() + "Z",
+                "subject": t.subject,
+                "message": t.message,
+                "via": t.source,
+            }
+            for t in tickets
         ],
         "orders": [
             {
@@ -123,6 +141,7 @@ def delete_my_account(
     email = user.email
     db.query(AuthToken).filter(AuthToken.user_id == user.id).delete()
     db.query(LessonProgress).filter(LessonProgress.user_id == user.id).delete()
+    _tickets_of(db, user).delete(synchronize_session=False)
     db.query(Order).filter(Order.user_id == user.id).update({"user_id": None})
     db.delete(user)
     db.commit()

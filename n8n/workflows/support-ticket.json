@@ -1,0 +1,107 @@
+{
+  "id": "support-ticket-loopcasts",
+  "name": "LoopCasts – Support Ticket",
+  "nodes": [
+    {
+      "id": "ticket-webhook",
+      "name": "Ticket Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "b7d0e2f4-3c1a-4b8e-8f6d-2a9c5e1d4f70",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "support-ticket",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-internal-api-key",
+          "name": "LoopCasts Internal API Key"
+        }
+      }
+    },
+    {
+      "id": "email-support",
+      "name": "Email - Support Team",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "fromEmail": "automation@loopcasts.example",
+        "toEmail": "support@loopcasts.example",
+        "subject": "=[Ticket #{{ $json.body.ticket_id }}] {{ $json.body.subject }}",
+        "emailFormat": "text",
+        "text": "=New support message, ticket #{{ $json.body.ticket_id }}\n\nFrom: {{ $json.body.email }}{{ $json.body.logged_in ? ' (logged in)' : ' (not logged in)' }}\nVia: {{ $json.body.source === 'assistant' ? 'the AI assistant handed this over' : 'the contact form' }}\n\n{{ $json.body.message }}\n\n—\nReply to this email to answer the customer.",
+        "options": {
+          "replyTo": "={{ $json.body.email }}"
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "cred-smtp-mailpit",
+          "name": "Mailpit SMTP"
+        }
+      }
+    },
+    {
+      "id": "email-customer",
+      "name": "Email - Customer Acknowledgement",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        780,
+        300
+      ],
+      "parameters": {
+        "fromEmail": "automation@loopcasts.example",
+        "toEmail": "={{ $('Ticket Webhook').item.json.body.email }}",
+        "subject": "=We received your message (ticket #{{ $('Ticket Webhook').item.json.body.ticket_id }})",
+        "emailFormat": "text",
+        "text": "=Hi,\n\nThanks for getting in touch. Your message is with our team (ticket #{{ $('Ticket Webhook').item.json.body.ticket_id }}) and we'll reply to this address by email.\n\nPlease never send your password or a login code to anyone, including us.\n\nLoopCasts\n\nIf you didn't write to us, you can ignore this email.",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": {
+          "id": "cred-smtp-mailpit",
+          "name": "Mailpit SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Ticket Webhook": {
+      "main": [
+        [
+          {
+            "node": "Email - Support Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email - Support Team": {
+      "main": [
+        [
+          {
+            "node": "Email - Customer Acknowledgement",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "errorWorkflow": "error-workflow-loopcasts"
+  }
+}

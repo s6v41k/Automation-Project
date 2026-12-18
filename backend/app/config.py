@@ -68,3 +68,16 @@ RATE_LIMIT_RESEND_VERIFICATION = (3, 60 * 60)  # 3 / hour, keyed by email
 # Video file used by the generated demo lessons (see app/lessons.py). A real
 # deployment replaces each lesson's video_url with its own CDN/object-storage URL.
 DEMO_VIDEO_URL = os.environ.get("DEMO_VIDEO_URL", "/demo/lesson.webm")
+
+# Right of withdrawal in days (consumers). Keep identical to WITHDRAWAL_DAYS in
+# frontend/src/config/company.js: the Refund Policy and the help answers quote it.
+WITHDRAWAL_DAYS = 14
+
+# Support: the assistant and the ticket notifications run as n8n workflows
+# (n8n/workflows/support-*.json); the API calls their webhooks with the internal
+# key. If n8n is down the site keeps working: tickets are still saved and the
+# assistant says it is unavailable.
+SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "support@loopcasts.example")
+N8N_ASSISTANT_URL = os.environ.get("N8N_ASSISTANT_URL", "http://n8n:5678/webhook/support-assistant")
+N8N_TICKET_URL = os.environ.get("N8N_TICKET_URL", "http://n8n:5678/webhook/support-ticket")
+SUPPORT_TICKET_RETENTION_DAYS = 365
