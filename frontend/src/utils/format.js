@@ -36,3 +36,8 @@ export function parseClock(text) {
   if (nums.length > 1 && nums.slice(1).some((n) => n > 59)) return null;
   return nums.reduce((total, n) => total * 60 + n, 0);
 }
+
+// The API sends UTC timestamps without a zone suffix; show them in the viewer's time.
+export function formatDateTime(isoUtc) {
+  return new Date(`${isoUtc}Z`).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}

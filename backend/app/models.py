@@ -70,6 +70,23 @@ class User(Base):
     # Renewal-reminder emails (sent by the n8n workflow). Opt-out via account
     # settings or the unsubscribe link in the email itself.
     email_reminders: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Staff may open the ops dashboard with their own login. Granted from the
+    # command line only (python -m app.staff grant <email>), never through the site.
+    is_staff: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class AuditEntry(Base):
+    """Who changed what in the back office. Written by the staff endpoints (app/audit.py)."""
+
+    __tablename__ = "audit_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive, index=True)
+    # "staff:<email>", "automation" (n8n / MCP with the internal key) or "cli"
+    actor: Mapped[str] = mapped_column(String(255), nullable=False)
+    action: Mapped[str] = mapped_column(String(60), nullable=False)
+    target: Mapped[str] = mapped_column(String(120), nullable=False)
+    detail: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
 class AuthToken(Base):

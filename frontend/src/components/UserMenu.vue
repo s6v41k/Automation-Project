@@ -87,6 +87,10 @@ watch(() => route.fullPath, () => close());
           <Icon :name="item.icon" class="h-4 w-4 text-accent" />
           {{ item.label }}
         </RouterLink>
+        <RouterLink v-if="auth.user?.is_staff" to="/admin" class="menu-item">
+          <Icon name="lock" class="h-4 w-4 text-accent" />
+          Ops dashboard
+        </RouterLink>
         <div class="my-1 border-t border-rule" />
         <button type="button" class="menu-item w-full text-left" @click="logout">
           <Icon name="logout" class="h-4 w-4 text-accent" />

@@ -2,9 +2,9 @@ from datetime import UTC, datetime, timedelta
 
 import bcrypt
 import jwt
-from fastapi import Header, HTTPException, status
+from fastapi import HTTPException, status
 
-from app.config import INTERNAL_API_KEY, JWT_ALGORITHM, JWT_EXPIRE_MINUTES, JWT_SECRET
+from app.config import JWT_ALGORITHM, JWT_EXPIRE_MINUTES, JWT_SECRET
 
 MIN_PASSWORD_LENGTH = 8
 # bcrypt only looks at the first 72 bytes — anything longer would silently be
@@ -118,8 +118,3 @@ def create_unsubscribe_token(user_id: int) -> str:
 
 def decode_unsubscribe_token(token: str) -> int:
     return int(_decode(token, "unsubscribe")["sub"])
-
-
-def require_internal_key(x_internal_key: str = Header(...)) -> None:
-    if x_internal_key != INTERNAL_API_KEY:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid internal API key")

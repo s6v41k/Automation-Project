@@ -3,9 +3,11 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.billing import settle_invoice
 from app.config import FRONTEND_URL, GRACE_PERIOD_DAYS
 from app.database import get_db
+from app.deps import staff_actor
 from app.metrics import (
     accounts_deactivated_total,
     accounts_expiring_gauge,
@@ -22,9 +24,9 @@ from app.schemas import (
     MatchPaymentRequest,
     PaymentOut,
 )
-from app.security import create_unsubscribe_token, require_internal_key
+from app.security import create_unsubscribe_token
 
-router = APIRouter(prefix="/internal", dependencies=[Depends(require_internal_key)])
+router = APIRouter(prefix="/internal", dependencies=[Depends(staff_actor)])
 
 # Candidate matching windows for the plain-SQL pre-filter the n8n AI step
 # picks from (see Phase 4) — generous enough to catch late/early payers.
@@ -74,11 +76,12 @@ def accounts_lapsed(db: Session = Depends(get_db)):
 
 
 @router.post("/accounts/{account_id}/deactivate", response_model=AccountOut)
-def deactivate_account(account_id: int, db: Session = Depends(get_db)):
+def deactivate_account(account_id: int, db: Session = Depends(get_db), actor: str = Depends(staff_actor)):
     user = db.query(User).filter(User.id == account_id).first()
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
     user.active = False
+    audit.record(db, actor, "user.deactivate", f"user:{user.id}")
     db.commit()
     db.refresh(user)
     accounts_deactivated_total.inc()
@@ -86,11 +89,12 @@ def deactivate_account(account_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/accounts/{account_id}/reactivate", response_model=AccountOut)
-def reactivate_account(account_id: int, db: Session = Depends(get_db)):
+def reactivate_account(account_id: int, db: Session = Depends(get_db), actor: str = Depends(staff_actor)):
     user = db.query(User).filter(User.id == account_id).first()
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
     user.active = True
+    audit.record(db, actor, "user.reactivate", f"user:{user.id}")
     db.commit()
     db.refresh(user)
     accounts_reactivated_total.inc()
@@ -130,7 +134,9 @@ def payment_candidates(payment_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/payments/{payment_id}/match")
-def match_payment(payment_id: int, payload: MatchPaymentRequest, db: Session = Depends(get_db)):
+def match_payment(
+    payment_id: int, payload: MatchPaymentRequest, db: Session = Depends(get_db), actor: str = Depends(staff_actor)
+):
     txn = db.query(BankTransaction).filter(BankTransaction.id == payment_id).first()
     if not txn:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transaction not found")
@@ -146,6 +152,7 @@ def match_payment(payment_id: int, payload: MatchPaymentRequest, db: Session = D
     txn.matched_invoice_id = invoice.id
     if invoice.status != InvoiceStatus.mismatched:
         settle_invoice(db, invoice)
+    audit.record(db, actor, "payment.match", f"payment:{txn.id}", f"invoice {invoice.invoice_number}, via {payload.source}")
     db.commit()
     payments_matched_total.labels(source=payload.source).inc()
     return {"status": "matched", "transaction_id": txn.id, "invoice_id": invoice.id}

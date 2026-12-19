@@ -1,7 +1,7 @@
 """Staff-side catalogue management: courses and their lessons.
 
-Behind the same internal key as the rest of /internal (the ops dashboard sends
-it). The course's video count and length are derived from its lessons, so the
+Behind the same guard as the rest of /internal (a staff login or the internal key);
+every change is written to the audit log. The course's video count and length are derived from its lessons, so the
 catalogue can't disagree with what a customer actually gets.
 """
 
@@ -13,11 +13,12 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.database import get_db
+from app.deps import staff_actor
 from app.models import Course, CourseStatus, Lesson, LessonProgress
-from app.security import require_internal_key
 
-router = APIRouter(prefix="/internal", dependencies=[Depends(require_internal_key)])
+router = APIRouter(prefix="/internal", dependencies=[Depends(staff_actor)])
 
 Level = Literal["beginner", "intermediate", "advanced"]
 
@@ -150,6 +151,11 @@ def _course_or_404(db: Session, course_id: int) -> Course:
     return course
 
 
+def _changes(data: dict) -> str:
+    """A short "field=value" summary for the audit log (long text is cut off)."""
+    return ", ".join(f"{k}={str(getattr(v, 'value', v))[:60]}" for k, v in data.items())
+
+
 def _lesson_or_404(db: Session, lesson_id: int) -> Lesson:
     lesson = db.get(Lesson, lesson_id)
     if not lesson:
@@ -193,19 +199,23 @@ def list_all_courses(db: Session = Depends(get_db)):
 
 
 @router.post("/courses", response_model=CourseAdminOut, status_code=status.HTTP_201_CREATED)
-def create_course(payload: CourseIn, db: Session = Depends(get_db)):
+def create_course(payload: CourseIn, db: Session = Depends(get_db), actor: str = Depends(staff_actor)):
     """New courses start as drafts: invisible to customers until published."""
     course = Course(
         title=payload.title, level=payload.level, price=payload.price, status=CourseStatus.draft
     )
     db.add(course)
+    db.flush()
+    audit.record(db, actor, "course.create", f"course:{course.id}", payload.title)
     db.commit()
     db.refresh(course)
     return _out(db, course)
 
 
 @router.patch("/courses/{course_id}", response_model=CourseAdminOut)
-def update_course(course_id: int, payload: CoursePatch, db: Session = Depends(get_db)):
+def update_course(
+    course_id: int, payload: CoursePatch, db: Session = Depends(get_db), actor: str = Depends(staff_actor)
+):
     course = _course_or_404(db, course_id)
     data = payload.model_dump(exclude_unset=True)
     for field in ("title", "level", "price", "status"):
@@ -219,6 +229,7 @@ def update_course(course_id: int, payload: CoursePatch, db: Session = Depends(ge
             )
     for field, value in data.items():
         setattr(course, field, value)
+    audit.record(db, actor, "course.update", f"course:{course.id}", _changes(data))
     db.commit()
     db.refresh(course)
     return _out(db, course)
@@ -231,7 +242,9 @@ def list_course_lessons(course_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/courses/{course_id}/lessons", response_model=LessonAdminOut, status_code=status.HTTP_201_CREATED)
-def add_lesson(course_id: int, payload: LessonIn, db: Session = Depends(get_db)):
+def add_lesson(
+    course_id: int, payload: LessonIn, db: Session = Depends(get_db), actor: str = Depends(staff_actor)
+):
     course = _course_or_404(db, course_id)
     last = db.query(func.max(Lesson.position)).filter(Lesson.course_id == course_id).scalar() or 0
     lesson = Lesson(
@@ -245,13 +258,16 @@ def add_lesson(course_id: int, payload: LessonIn, db: Session = Depends(get_db))
     db.add(lesson)
     db.flush()
     _sync_totals(db, course)
+    audit.record(db, actor, "lesson.create", f"lesson:{lesson.id}", f"course {course_id}: {lesson.title}")
     db.commit()
     db.refresh(lesson)
     return lesson
 
 
 @router.patch("/lessons/{lesson_id}", response_model=LessonAdminOut)
-def update_lesson(lesson_id: int, payload: LessonPatch, db: Session = Depends(get_db)):
+def update_lesson(
+    lesson_id: int, payload: LessonPatch, db: Session = Depends(get_db), actor: str = Depends(staff_actor)
+):
     lesson = _lesson_or_404(db, lesson_id)
     data = payload.model_dump(exclude_unset=True)
     if "title" in data and not data["title"]:
@@ -262,13 +278,19 @@ def update_lesson(lesson_id: int, payload: LessonPatch, db: Session = Depends(ge
         setattr(lesson, field, value)
     db.flush()
     _sync_totals(db, _course_or_404(db, lesson.course_id))
+    audit.record(db, actor, "lesson.update", f"lesson:{lesson.id}", _changes(data))
     db.commit()
     db.refresh(lesson)
     return lesson
 
 
 @router.post("/lessons/{lesson_id}/move", response_model=list[LessonAdminOut])
-def move_lesson(lesson_id: int, direction: Literal["up", "down"], db: Session = Depends(get_db)):
+def move_lesson(
+    lesson_id: int,
+    direction: Literal["up", "down"],
+    db: Session = Depends(get_db),
+    actor: str = Depends(staff_actor),
+):
     """Swap with the neighbour. Positions are unique per course, so park one on 0 meanwhile."""
     lesson = _lesson_or_404(db, lesson_id)
     step = -1 if direction == "up" else 1
@@ -284,12 +306,13 @@ def move_lesson(lesson_id: int, direction: Literal["up", "down"], db: Session = 
         neighbour.position = a
         db.flush()
         lesson.position = b
+        audit.record(db, actor, "lesson.move", f"lesson:{lesson.id}", direction)
         db.commit()
     return db.query(Lesson).filter(Lesson.course_id == lesson.course_id).order_by(Lesson.position).all()
 
 
 @router.delete("/lessons/{lesson_id}", response_model=list[LessonAdminOut])
-def delete_lesson(lesson_id: int, db: Session = Depends(get_db)):
+def delete_lesson(lesson_id: int, db: Session = Depends(get_db), actor: str = Depends(staff_actor)):
     """Removes the lesson and every customer's progress on it, then closes the gap in the order."""
     lesson = _lesson_or_404(db, lesson_id)
     course = _course_or_404(db, lesson.course_id)
@@ -301,6 +324,7 @@ def delete_lesson(lesson_id: int, db: Session = Depends(get_db)):
                 detail="A published course needs at least one lesson. Unpublish it first.",
             )
     db.query(LessonProgress).filter(LessonProgress.lesson_id == lesson.id).delete()
+    audit.record(db, actor, "lesson.delete", f"lesson:{lesson.id}", f"course {course.id}: {lesson.title}")
     db.delete(lesson)
     db.flush()
     # Ascending, one at a time: each target position was just freed by the previous step.

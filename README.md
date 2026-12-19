@@ -34,7 +34,7 @@ materials. This repo rebuilds it as a proper product:
 |-------------------------------|-------------------------------------------|
 | Frontend                     | http://localhost:5173                     |
 | Backend API                  | http://localhost:8000 (docs at `/docs`)   |
-| Ops dashboard                 | http://localhost:5173/admin (needs `INTERNAL_API_KEY` from `.env`) |
+| Ops dashboard                 | http://localhost:5173/admin (staff login, see "Staff access") |
 | MySQL                         | localhost:3307 (host-side port, to avoid clashing with a local MySQL install; containers talk to `mysql:3306` internally) |
 | Mailpit (mail catcher UI)     | http://localhost:8025                     |
 | n8n                           | http://localhost:5678                     |
@@ -164,7 +164,16 @@ endpoints — they don't duplicate any business logic.
   as before. To try it for real: use a Stripe *test* key, and forward events with `stripe listen
   --forward-to localhost:8000/webhooks/stripe` (it prints the webhook secret). Tested here with a
   stand-in for Stripe's API and signed test events, not against Stripe itself.
-- **Catalogue management**: the `/admin` dashboard (internal key) has a "Courses and lessons" section:
+- **Staff access and audit log**: the `/admin` dashboard is for signed-in staff (the normal login with
+  its email code), not for a shared key. A staff member is an ordinary account with `is_staff` set, and that is
+  only ever done on the command line: `docker compose exec api python -m app.staff grant you@example.com`
+  (`revoke` takes it away). The back-office endpoints (`/internal/*`) accept either a staff login or the
+  `INTERNAL_API_KEY`, which is what n8n and the MCP server use. Every change made through them (switching an
+  account on or off, extending a plan, matching a payment, editing the catalogue, granting staff) is written
+  to the `audit_log` table with who did it (`staff:<email>`, `automation` or `cli`) and shows at the bottom
+  of the dashboard. The dashboard also has a **Customers** section: search by email, give a customer 7, 30,
+  90 or 365 more days, switch an account on or off.
+- **Catalogue management**: the `/admin` dashboard has a "Courses and lessons" section:
   create a course (always a draft), edit lessons (title, length `m:ss`, video URL, summary), reorder
   and delete them, then publish or retire the course. A course can't be published without lessons;
   its video count and length are derived from the lessons. API: `/internal/courses`,
@@ -276,9 +285,8 @@ succeeded for two intervals.
 
 - Rate limiting is in-memory per-process — fine for this single-container
   dev deployment, would need a shared store (Redis) for anything else.
-- The MCP server and the ops dashboard don't have their own auth beyond a
-  shared key — acceptable for local dev, not for exposing either publicly. (In the
-  production-style run the MCP server listens on this computer only; `/admin` is still
-  reachable through the site and protected by the key alone.)
+- The MCP server has no auth beyond the shared `INTERNAL_API_KEY` (in the production-style run it
+  listens on this computer only). The ops dashboard uses staff logins, but staff are all equal: there are
+  no roles (a staff member can do everything the dashboard offers).
 
 See `CONTRIBUTING.md` for the branch model and PR flow.

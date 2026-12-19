@@ -20,6 +20,7 @@ from app.routers import (
     orders,
     payments,
     support,
+    users_admin,
 )
 from app.schemas import CourseOut, MeOut
 
@@ -51,6 +52,7 @@ app.include_router(payments.router)
 app.include_router(learn.router)
 app.include_router(certificates.router)
 app.include_router(catalog_admin.router)
+app.include_router(users_admin.router)
 app.include_router(support.router)
 Instrumentator().instrument(app).expose(app)
 

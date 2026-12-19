@@ -1,17 +1,19 @@
 <script setup>
 import { computed, ref, onMounted } from "vue";
+import { RouterLink } from "vue-router";
+import { useAuthStore } from "../stores/auth";
 import { useOpsStore } from "../stores/ops";
 import { useToastStore } from "../stores/toast";
-import { useShake } from "../composables/motion";
+import AuditLog from "../components/admin/AuditLog.vue";
 import CatalogueManager from "../components/admin/CatalogueManager.vue";
+import UsersManager from "../components/admin/UsersManager.vue";
 import AuthCard from "../components/ui/AuthCard.vue";
-import PasswordInput from "../components/ui/PasswordInput.vue";
 import SwapText from "../components/ui/SwapText.vue";
 import Icon from "../components/ui/Icon.vue";
 
+const auth = useAuthStore();
 const ops = useOpsStore();
 const toasts = useToastStore();
-const keyInput = ref("");
 const expandedPaymentId = ref(null);
 const busyId = ref(null);
 // Rendering every unmatched payment at once makes the page crawl once there are
@@ -22,23 +24,18 @@ const visiblePayments = computed(() =>
   showAllPayments.value ? ops.unmatched : ops.unmatched.slice(0, PAYMENTS_SHOWN),
 );
 const actionError = ref(null);
-const { el: gateForm, shake } = useShake();
 
-onMounted(() => {
-  if (ops.hasKey) ops.fetchAll();
+// What to show: sign-in prompt, a moment of loading, "not staff", or the dashboard.
+const gate = computed(() => {
+  if (!auth.isAuthenticated) return "signin";
+  if (!auth.user) return "loading";
+  return auth.user.is_staff ? "open" : "denied";
 });
 
-async function submitKey() {
-  if (!keyInput.value.trim()) return;
-  ops.setKey(keyInput.value.trim());
-  keyInput.value = "";
-  await ops.fetchAll();
-  if (!ops.hasKey) shake(); // the server rejected it and the store cleared it
-}
-
-function changeKey() {
-  ops.clearKey();
-}
+onMounted(async () => {
+  if (auth.isAuthenticated && !auth.user) await auth.fetchMe().catch(() => {});
+  if (gate.value === "open") ops.fetchAll();
+});
 
 async function toggleCandidates(paymentId) {
   if (expandedPaymentId.value === paymentId) {
@@ -73,21 +70,32 @@ const match = (paymentId, invoice) =>
   <!-- One stable root: swapping the root element after unlocking would leave the page
        stuck mid-transition (invisible) under the router's out-in page transition. -->
   <div>
-    <!-- key gate -->
+    <!-- who may come in -->
     <AuthCard
-      v-if="!ops.hasKey"
+      v-if="gate === 'signin'"
       eyebrow="// Staff only"
       title="Ops dashboard"
-      subtitle="Paste the internal API key to unlock it. It's the same INTERNAL_API_KEY n8n uses."
+      subtitle="Sign in with your staff account to open it."
     >
-      <form ref="gateForm" class="space-y-4" @submit.prevent="submitKey">
-        <PasswordInput id="ops-key" v-model="keyInput" label="Internal API key" autocomplete="off" />
-        <p v-if="ops.error" role="alert" class="msg-error">{{ ops.error }}</p>
-        <button type="submit" class="btn btn-primary w-full">
-          <Icon name="lock" class="h-4 w-4" />
-          Unlock dashboard
-        </button>
-      </form>
+      <RouterLink :to="{ name: 'login', query: { redirect: '/admin' } }" class="btn btn-primary w-full">
+        <Icon name="lock" class="h-4 w-4" />
+        Sign in
+      </RouterLink>
+    </AuthCard>
+
+    <div v-else-if="gate === 'loading'" class="mx-auto max-w-5xl px-6 py-14" aria-busy="true">
+      <p class="sr-only" role="status">Loading…</p>
+      <div class="skeleton h-9 w-56" />
+      <div class="skeleton mt-8 h-40 w-full" />
+    </div>
+
+    <AuthCard
+      v-else-if="gate === 'denied'"
+      eyebrow="// Staff only"
+      title="No access"
+      subtitle="This account isn't a staff account, so it can't open the dashboard."
+    >
+      <RouterLink to="/account" class="btn btn-ghost w-full">Back to my account</RouterLink>
     </AuthCard>
 
     <div v-else class="mx-auto max-w-5xl px-6 py-14">
@@ -99,7 +107,7 @@ const match = (paymentId, invoice) =>
             Read/write view over the same <code class="font-mono text-ink">/internal</code> endpoints the n8n automation calls.
           </p>
         </div>
-        <button type="button" class="btn btn-ghost btn-sm" @click="changeKey">Change key</button>
+        <p class="font-mono text-xs text-muted">Signed in as {{ auth.user.email }}</p>
       </div>
 
       <div v-if="ops.loading" class="mt-10 space-y-6" aria-busy="true">
@@ -274,6 +282,8 @@ const match = (paymentId, invoice) =>
         </section>
 
         <CatalogueManager />
+        <UsersManager />
+        <AuditLog />
       </div>
     </div>
   </div>

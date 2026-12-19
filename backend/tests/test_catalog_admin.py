@@ -15,8 +15,8 @@ def _add_lesson(client, internal_headers, course_id, title="Intro", seconds=300,
     return res.json()
 
 
-def test_needs_the_internal_key(client):
-    assert client.get("/internal/courses").status_code in (403, 422)
+def test_needs_the_internal_key_or_a_staff_login(client):
+    assert client.get("/internal/courses").status_code == 401
     assert client.post("/internal/courses", json={}, headers={"x-internal-key": "nope"}).status_code == 403
 
 

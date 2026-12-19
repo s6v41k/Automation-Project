@@ -171,6 +171,7 @@ class MeOut(BaseModel):
     end_date: date | None
     active: bool
     email_reminders: bool
+    is_staff: bool
 
 
 class AccountOut(BaseModel):

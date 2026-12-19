@@ -93,8 +93,9 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
 8. Production hardening. Done in `docker-compose.prod.yml` (README: Production-style run): Grafana
    anonymous access and the default password, `/metrics` and `/docs` not public, trusted-proxy headers for
    rate limiting, security headers, internal ports closed. Still open: in-memory rate limiter (needs Redis once there's more than one process), backups only on the same machine
-   (see item 12), and `/admin` + the MCP server are protected
-   by one shared key with no per-person login or audit log.
+   (see item 12), and the MCP server is protected by one shared key. The ops dashboard now needs a staff
+   login and writes an audit log (staff emails and customer ids, kept as long as the database; mention it in
+   the privacy policy if real staff are hired). Staff have no separate roles.
 9. **Not verified in a browser or with assistive technology.** Contrast is measured and layouts were checked in headless-browser screenshots (desktop and 390px mobile), but the animations were not
    judged by eye; labels, landmarks and ARIA were done by reading the code. Run axe/Lighthouse and a quick keyboard + screen-reader pass.
 10. **Invoices:** set `COMPANY_ADDRESS`, `COMPANY_VAT_NUMBER` and `COMPANY_REG_NUMBER`: a valid Belgian invoice

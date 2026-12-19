@@ -1,54 +1,39 @@
 import { defineStore } from "pinia";
 import { apiFetch } from "../api/client";
+import { useAuthStore } from "./auth";
 
-// Same sessionStorage reasoning as the auth token (see stores/auth.js): gone
-// when the tab closes, so it isn't sitting around in storage indefinitely.
-const STORAGE_KEY = "loopcasts_ops_key";
-
+// The back office is for signed-in staff: every call carries the person's own
+// login token, so the server knows who did what (it keeps an audit log).
 export const useOpsStore = defineStore("ops", {
   state: () => ({
-    key: sessionStorage.getItem(STORAGE_KEY),
     expiring: [],
     lapsed: [],
     unmatched: [],
     candidatesByPayment: {},
     courses: [],
     lessonsByCourse: {},
+    // customers (search + page) and the audit log
+    users: { items: [], total: 0 },
+    audit: { items: [], total: 0 },
+    // counts our own changes, so the audit log knows when to reload itself
+    changes: 0,
     loading: false,
     error: null,
   }),
 
-  getters: {
-    hasKey: (state) => Boolean(state.key),
-  },
-
   actions: {
-    setKey(key) {
-      this.key = key;
-      sessionStorage.setItem(STORAGE_KEY, key);
-    },
-
-    clearKey() {
-      this.key = null;
-      sessionStorage.removeItem(STORAGE_KEY);
-      this.expiring = [];
-      this.lapsed = [];
-      this.unmatched = [];
-      this.candidatesByPayment = {};
-      this.courses = [];
-      this.lessonsByCourse = {};
-    },
-
     async _get(path) {
-      return apiFetch(path, { headers: { "x-internal-key": this.key } });
+      return this._send("GET", path);
     },
 
     async _post(path, body) {
-      return apiFetch(path, { method: "POST", body, headers: { "x-internal-key": this.key } });
+      return this._send("POST", path, body);
     },
 
     async _send(method, path, body) {
-      return apiFetch(path, { method, body, headers: { "x-internal-key": this.key } });
+      const result = await apiFetch(path, { method, body, token: useAuthStore().token });
+      if (method !== "GET") this.changes++;
+      return result;
     },
 
     async fetchAll() {
@@ -66,12 +51,7 @@ export const useOpsStore = defineStore("ops", {
         this.unmatched = unmatched;
         this.courses = courses;
       } catch (err) {
-        if (err.status === 403) {
-          this.error = "That key was rejected. Check it and try again.";
-          this.clearKey();
-        } else {
-          this.error = err.message ?? "Could not load ops data.";
-        }
+        this.error = err.status === 403 ? "This account isn't staff." : (err.message ?? "Could not load ops data.");
       } finally {
         this.loading = false;
       }
@@ -93,6 +73,36 @@ export const useOpsStore = defineStore("ops", {
       const rest = { ...this.candidatesByPayment };
       delete rest[paymentId];
       this.candidatesByPayment = rest;
+    },
+
+    // --- customers ---------------------------------------------------------
+
+    async fetchUsers(query = "", offset = 0, limit = 20) {
+      const params = new URLSearchParams({ limit, offset });
+      if (query.trim()) params.set("q", query.trim());
+      this.users = await this._get(`/internal/users?${params}`);
+    },
+
+    _replaceUser(user) {
+      this.users = { ...this.users, items: this.users.items.map((u) => (u.id === user.id ? user : u)) };
+    },
+
+    async extendPlan(userId, days) {
+      const user = await this._post(`/internal/users/${userId}/extend`, { days });
+      this._replaceUser(user);
+      return user;
+    },
+
+    async setUserActive(userId, active) {
+      await this._post(`/internal/accounts/${userId}/${active ? "reactivate" : "deactivate"}`);
+      this._replaceUser({ ...this.users.items.find((u) => u.id === userId), active });
+    },
+
+    // --- audit log ---------------------------------------------------------
+
+    async fetchAudit(offset = 0, limit = 15) {
+      const page = await this._get(`/internal/audit?limit=${limit}&offset=${offset}`);
+      this.audit = offset === 0 ? page : { total: page.total, items: [...this.audit.items, ...page.items] };
     },
 
     // --- catalogue ---------------------------------------------------------

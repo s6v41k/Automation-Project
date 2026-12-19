@@ -42,7 +42,7 @@ def _make_transaction(db_session, **overrides):
 def test_internal_route_without_key_header_is_rejected(client):
     resp = client.get("/internal/accounts/expiring")
 
-    assert resp.status_code == 422  # missing required header
+    assert resp.status_code == 401  # neither the key nor a staff login
 
 
 def test_internal_route_with_wrong_key_is_forbidden(client):
