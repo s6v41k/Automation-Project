@@ -179,7 +179,7 @@ endpoints — they don't duplicate any business logic.
   English as the fallback; `npm run check:i18n` (also in CI) fails if a language lacks a message or changes a
   placeholder. Translated: navigation, catalogue, course and lesson pages, reviews, sign-up and login, the account
   page, help and the assistant's buttons. **Still English**: the staff dashboard, the legal documents (a note says
-  so), the help articles and messages that come from the server (error texts), and every email. Adding a
+  so), the help articles and messages that come from the server (error texts). **Emails** go out in all three languages in one message (English, Dutch, French, one after the other, like a parcel notification), including the three customer emails sent by n8n. Adding a
   language means adding one JSON file and one entry in `src/i18n/index.js`.
 - **Light and dark theme**: a sun/moon button in the header. With no choice made the system setting decides;
   the choice is kept in this browser (`localStorage`). All colours are tokens in `frontend/src/style.css`

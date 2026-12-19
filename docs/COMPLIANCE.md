@@ -95,9 +95,8 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
    rate limiting, security headers, internal ports closed. Still open: in-memory rate limiter (needs Redis once there's more than one process), backups only on the same machine
    (see item 12), and the MCP server is protected by one shared key. The ops dashboard now needs a staff
    login and writes an audit log (staff emails and customer ids, kept as long as the database; mention it in
-   the privacy policy if real staff are hired). Staff have no separate roles.
-9. **Not verified in a browser or with assistive technology.** Contrast is measured and layouts were checked in headless-browser screenshots (desktop and 390px mobile), but the animations were not
-   judged by eye; labels, landmarks and ARIA were done by reading the code. Run axe/Lighthouse and a quick keyboard + screen-reader pass.
+   the privacy policy if real staff are hired). Staff are `admin` or `support` (support can't touch money or the catalogue).
+9. **Accessibility is checked by tools, not by people.** axe-core reports 0 violations on 10 pages at desktop and phone width, in the dark and light theme. Still not done: a pass with a real screen reader (NVDA/VoiceOver), a keyboard-only walk through checkout, and a look at the animations by eye. The axe check is not in CI.
 10. **Invoices:** set `COMPANY_ADDRESS`, `COMPANY_VAT_NUMBER` and `COMPANY_REG_NUMBER`: a valid Belgian invoice
    needs the seller's name, address and VAT number, and the checkout should collect the buyer's name, address and
    (for businesses) VAT number. Confirm with an accountant: VAT rate/reverse charge for EU businesses, invoice
@@ -111,7 +110,7 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
 13. **Card payments (Stripe):** off until the keys are set. Stripe is listed as a subprocessor and in Privacy §4
    (that is why the legal version was bumped to 2026-12-19). Before going live: create the Stripe account in
    the company's name, register the webhook endpoint, test with Stripe's test cards, and check Stripe's
-   Data Processing Agreement and the refund process (a refund in Stripe does not yet reverse the plan here).
+   Data Processing Agreement and the refund process (a refund made in Stripe's dashboard does reverse the plan here, via the `charge.refunded` webhook; test it with Stripe's test mode).
 14. **Team licences:** invitations send the colleague's email address a message on the buyer's behalf and store it
    until accepted, cancelled or 14 days (Privacy §2). The DPA (`/dpa`) is what covers the buyer's company as
    a business customer. Colleagues who join accept no separate terms of their own yet: consider making the
@@ -131,4 +130,4 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
 18. **Uploaded videos** are stored unencrypted on the API's disk or volume and are not in the database backups.
 19. **New-course emails** are opt-in (consent, `users.email_new_courses`, default off) and separate from the reminder switch; the unsubscribe link switches off both. Privacy §2 and §6 mention them.
 20. **Invite-a-friend programme:** the inviter's reward (30 days) is not taken back when the friend is refunded later, so someone with two accounts could farm days at the cost of a real payment and refund. The days cost nothing in cash; decide if you want a claw-back. Terms don't describe the programme yet: add a sentence before a real launch. The code is personal data of the owner (Privacy §2) and is erased with the account.
-21. **Languages:** the interface is in English, Dutch and French, but the legal documents, emails and server error messages are English only (the legal pages say so). In Belgium, consumer terms are normally expected in the language of the customer; have a lawyer decide what must be translated and then translate it properly. The translations of the interface were written by an AI assistant: have a native speaker read them before launch.
+21. **Languages:** the interface is in English, Dutch and French and every email contains all three at once, but the legal documents, help articles and server error messages are English only (the legal pages say so). In Belgium, consumer terms are normally expected in the language of the customer; have a lawyer decide what must be translated and then translate it properly. All translations were written by an AI assistant: have a native speaker read them before launch.

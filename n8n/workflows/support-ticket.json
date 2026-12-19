@@ -64,9 +64,9 @@
       "parameters": {
         "fromEmail": "automation@loopcasts.example",
         "toEmail": "={{ $('Ticket Webhook').item.json.body.email }}",
-        "subject": "=We received your message (ticket #{{ $('Ticket Webhook').item.json.body.ticket_id }})",
+        "subject": "=We received your message (ticket #{{ $('Ticket Webhook').item.json.body.ticket_id }}) / We ontvingen uw bericht (ticket #{{ $('Ticket Webhook').item.json.body.ticket_id }}) / Nous avons reçu votre message (ticket n° {{ $('Ticket Webhook').item.json.body.ticket_id }})",
         "emailFormat": "text",
-        "text": "=Hi,\n\nThanks for getting in touch. Your message is with our team (ticket #{{ $('Ticket Webhook').item.json.body.ticket_id }}) and we'll reply to this address by email.\n\nPlease never send your password or a login code to anyone, including us.\n\nLoopCasts\n\nIf you didn't write to us, you can ignore this email.",
+        "text": "===== English =====\n\nHi,\n\nThanks for getting in touch. Your message is with our team (ticket #{{ $('Ticket Webhook').item.json.body.ticket_id }}) and we'll reply to this address by email.\n\nPlease never send your password or a login code to anyone, including us.\n\nIf you didn't write to us, you can ignore this email.\n\n===== Nederlands =====\n\nHallo,\n\nBedankt voor uw bericht. Het ligt bij ons team (ticket #{{ $('Ticket Webhook').item.json.body.ticket_id }}) en we antwoorden per e-mail op dit adres.\n\nStuur nooit uw wachtwoord of een inlogcode naar iemand, ook niet naar ons.\n\nHebt u ons niet geschreven, dan kunt u deze e-mail negeren.\n\n===== Français =====\n\nBonjour,\n\nMerci de nous avoir écrit. Votre message est entre les mains de notre équipe (ticket n° {{ $('Ticket Webhook').item.json.body.ticket_id }}) et nous répondrons à cette adresse par e-mail.\n\nN'envoyez jamais votre mot de passe ni un code de connexion à personne, nous y compris.\n\nSi vous ne nous avez pas écrit, vous pouvez ignorer cet e-mail.\n\nLoopCasts",
         "options": {}
       },
       "credentials": {
