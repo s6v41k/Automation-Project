@@ -4,6 +4,9 @@ from pathlib import Path
 DATABASE_URL = os.environ["DATABASE_URL"]
 JWT_SECRET = os.environ["JWT_SECRET"]
 INTERNAL_API_KEY = os.environ["INTERNAL_API_KEY"]
+# A second, narrower key for AI clients that use the MCP server: it acts as a support-level staff member
+# (no catalogue, promo codes, payment matching, refunds or accounting export). Empty = no such key.
+MCP_API_KEY = os.environ.get("MCP_API_KEY", "")
 
 # Refuse to start with a guessable secret rather than quietly run with one —
 # "changeme" in a real deployment would let anyone forge logins or call the
@@ -12,6 +15,8 @@ if len(JWT_SECRET) < 32:
     raise RuntimeError("JWT_SECRET must be at least 32 characters long")
 if len(INTERNAL_API_KEY) < 16:
     raise RuntimeError("INTERNAL_API_KEY must be at least 16 characters long")
+if MCP_API_KEY and (len(MCP_API_KEY) < 16 or MCP_API_KEY == INTERNAL_API_KEY):
+    raise RuntimeError("MCP_API_KEY must be at least 16 characters long and differ from INTERNAL_API_KEY")
 
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRE_MINUTES = int(os.environ.get("JWT_EXPIRE_MINUTES", "60"))
@@ -77,8 +82,9 @@ PAYMENT_CURRENCY = "eur"
 # bump both together whenever the legal pages change materially.
 TERMS_VERSION = "2026-12-19"
 
-# Simple in-memory rate limits (see app/rate_limit.py) — per-process, so this
-# resets on restart, which is fine for a single-container dev deployment.
+# Rate limits (see app/rate_limit.py). With REDIS_URL set the attempts live in Redis (shared by every
+# worker); without it they are in this process's memory.
+REDIS_URL = os.getenv("REDIS_URL", "")
 RATE_LIMIT_LOGIN = (5, 15 * 60)  # 5 *failed* attempts / 15 min, keyed by email
 RATE_LIMIT_LOGIN_IP = (30, 15 * 60)  # 30 failed attempts / 15 min, keyed by client IP
 RATE_LIMIT_OTP_SEND = (5, 15 * 60)  # 5 login-code emails / 15 min, keyed by email

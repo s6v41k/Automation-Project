@@ -5,7 +5,7 @@ import { formatDateTime } from "../../utils/format";
 import SwapText from "../ui/SwapText.vue";
 
 // Who changed what, newest first. Entries come from the staff endpoints and the
-// automation (n8n and the MCP server use the internal key and show up as "automation").
+// automation (n8n, with the internal key), mcp (an AI client with the MCP key).
 const ops = useOpsStore();
 const first = ref(true);
 const loadingMore = ref(false);

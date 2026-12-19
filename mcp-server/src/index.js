@@ -4,17 +4,16 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import * as z from "zod/v4";
 
 const API_BASE_URL = process.env.API_BASE_URL ?? "http://api:8000";
-const INTERNAL_API_KEY = process.env.INTERNAL_API_KEY;
 const PORT = process.env.PORT ?? 3333;
 
-if (!INTERNAL_API_KEY) {
-  throw new Error("INTERNAL_API_KEY env var is required");
-}
-
-async function callApi(method, path, body) {
+// This server holds no secret of its own. Whoever connects proves who they are with a key
+// (Authorization: Bearer <key>), and that same key is what the LoopCasts API sees on every call, so the
+// API decides what the caller may do: the narrow MCP_API_KEY gets support-level rights, the full
+// INTERNAL_API_KEY (an admin) can also match payments.
+async function callApi(apiKey, method, path, body) {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     method,
-    headers: { "Content-Type": "application/json", "x-internal-key": INTERNAL_API_KEY },
+    headers: { "Content-Type": "application/json", "x-internal-key": apiKey },
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await res.text();
@@ -36,7 +35,7 @@ function errorResult(err) {
 
 // Each MCP request gets a fresh server+transport (stateless mode, no session
 // id) — see the SDK's simpleStatelessStreamableHttp example this mirrors.
-function buildServer() {
+function buildServer(apiKey) {
   const server = new McpServer({ name: "loopcasts-ops", version: "1.0.0" });
 
   server.registerTool(
@@ -50,7 +49,7 @@ function buildServer() {
     async ({ within_days }) => {
       try {
         const query = within_days ? `?within_days=${within_days}` : "";
-        return textResult(await callApi("GET", `/internal/accounts/expiring${query}`));
+        return textResult(await callApi(apiKey, "GET", `/internal/accounts/expiring${query}`));
       } catch (err) {
         return errorResult(err);
       }
@@ -68,7 +67,7 @@ function buildServer() {
     },
     async () => {
       try {
-        return textResult(await callApi("GET", "/internal/accounts/lapsed"));
+        return textResult(await callApi(apiKey, "GET", "/internal/accounts/lapsed"));
       } catch (err) {
         return errorResult(err);
       }
@@ -84,7 +83,7 @@ function buildServer() {
     },
     async ({ account_id }) => {
       try {
-        return textResult(await callApi("POST", `/internal/accounts/${account_id}/deactivate`));
+        return textResult(await callApi(apiKey, "POST", `/internal/accounts/${account_id}/deactivate`));
       } catch (err) {
         return errorResult(err);
       }
@@ -100,7 +99,7 @@ function buildServer() {
     },
     async ({ account_id }) => {
       try {
-        return textResult(await callApi("POST", `/internal/accounts/${account_id}/reactivate`));
+        return textResult(await callApi(apiKey, "POST", `/internal/accounts/${account_id}/reactivate`));
       } catch (err) {
         return errorResult(err);
       }
@@ -116,7 +115,7 @@ function buildServer() {
     },
     async () => {
       try {
-        return textResult(await callApi("GET", "/internal/payments/unmatched"));
+        return textResult(await callApi(apiKey, "GET", "/internal/payments/unmatched"));
       } catch (err) {
         return errorResult(err);
       }
@@ -133,7 +132,7 @@ function buildServer() {
     },
     async ({ payment_id }) => {
       try {
-        return textResult(await callApi("GET", `/internal/payments/${payment_id}/candidates`));
+        return textResult(await callApi(apiKey, "GET", `/internal/payments/${payment_id}/candidates`));
       } catch (err) {
         return errorResult(err);
       }
@@ -146,13 +145,13 @@ function buildServer() {
       title: "Match payment to invoice",
       description:
         "Mark a bank transaction as matched to a specific invoice. Confirm with the user before calling " +
-        "this — it is a real write.",
+        "this — it is a real write. Needs an admin key; the narrower MCP key is refused (403).",
       inputSchema: { payment_id: z.number().int().positive(), invoice_id: z.number().int().positive() },
     },
     async ({ payment_id, invoice_id }) => {
       try {
         return textResult(
-          await callApi("POST", `/internal/payments/${payment_id}/match`, { invoice_id, source: "mcp" })
+          await callApi(apiKey, "POST", `/internal/payments/${payment_id}/match`, { invoice_id, source: "mcp" })
         );
       } catch (err) {
         return errorResult(err);
@@ -166,9 +165,22 @@ function buildServer() {
 const app = express();
 app.use(express.json());
 
+function bearerKey(req) {
+  const header = req.get("authorization") ?? "";
+  return header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+}
+
 app.post("/mcp", async (req, res) => {
+  const apiKey = bearerKey(req);
+  if (!apiKey) {
+    res
+      .status(401)
+      .set("WWW-Authenticate", "Bearer")
+      .json({ jsonrpc: "2.0", error: { code: -32001, message: "Send the MCP key as Authorization: Bearer <key>." }, id: null });
+    return;
+  }
   try {
-    const server = buildServer();
+    const server = buildServer(apiKey);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     await server.connect(transport);
     await transport.handleRequest(req, res, req.body);

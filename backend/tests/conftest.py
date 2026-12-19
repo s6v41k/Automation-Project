@@ -67,12 +67,14 @@ def no_real_email(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def reset_rate_limits():
-    from app.rate_limit import _attempts
+def reset_rate_limits(monkeypatch):
+    from app import rate_limit
 
-    _attempts.clear()
+    # The dev container has REDIS_URL set; tests count in memory unless a test plugs in a fake Redis.
+    monkeypatch.setattr(rate_limit, "_redis", None)
+    rate_limit._attempts.clear()
     yield
-    _attempts.clear()
+    rate_limit._attempts.clear()
 
 
 @pytest.fixture()

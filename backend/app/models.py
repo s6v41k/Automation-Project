@@ -167,7 +167,7 @@ class AuditEntry(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive, index=True)
-    # "staff:<email>", "automation" (n8n / MCP with the internal key) or "cli"
+    # "staff:<email>", "automation" (n8n with the internal key), "mcp" (an AI client with the narrower MCP key) or "cli"
     actor: Mapped[str] = mapped_column(String(255), nullable=False)
     action: Mapped[str] = mapped_column(String(60), nullable=False)
     target: Mapped[str] = mapped_column(String(120), nullable=False)

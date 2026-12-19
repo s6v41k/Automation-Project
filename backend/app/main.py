@@ -27,6 +27,7 @@ from app.routers import (
     referrals,
     refunds_admin,
     related,
+    reports_admin,
     reviews,
     reviews_admin,
     support,
@@ -59,6 +60,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(account.router)
 app.include_router(internal.router)
+app.include_router(reports_admin.router)
 app.include_router(orders.router)
 app.include_router(payments.router)
 app.include_router(learn.router)

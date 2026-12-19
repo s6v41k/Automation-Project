@@ -22,10 +22,10 @@ services:
       - videos:/app/videos
     environment:
       FRONTEND_URL: ${PUBLIC_URL:-http://localhost}
-    # One worker on purpose: the rate limiter keeps its counters in memory.
+    # Two workers: the rate limiter's counters are in Redis, so both see the same ones.
     # --proxy-headers makes the rate limits see the visitor's address, not Caddy's;
     # safe because nothing but Caddy can reach the API.
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--proxy-headers", "--forwarded-allow-ips", "*"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 15s

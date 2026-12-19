@@ -92,8 +92,9 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
    empty for them). Notify them, or add a re-acceptance step.
 8. Production hardening. Done in `docker-compose.prod.yml` (README: Production-style run): Grafana
    anonymous access and the default password, `/metrics` and `/docs` not public, trusted-proxy headers for
-   rate limiting, security headers, internal ports closed. Still open: in-memory rate limiter (needs Redis once there's more than one process), backups only on the same machine
-   (see item 12), and the MCP server is protected by one shared key. The ops dashboard now needs a staff
+   rate limiting, security headers, internal ports closed. The rate limiter now keeps its counters in Redis (two API workers share them; if Redis is down it falls back to per-process memory). The MCP server
+   needs a key from every caller and passes it on to the API: `MCP_API_KEY` is a support-level key (no money, catalogue or export), the
+   full `INTERNAL_API_KEY` stays admin. Backups: see item 12. The ops dashboard now needs a staff
    login and writes an audit log (staff emails and customer ids, kept as long as the database; mention it in
    the privacy policy if real staff are hired). Staff are `admin` or `support` (support can't touch money or the catalogue).
 9. **Accessibility is checked by tools, not by people.** axe-core reports 0 violations on 10 pages at desktop and phone width, in the dark and light theme. Still not done: a pass with a real screen reader (NVDA/VoiceOver), a keyboard-only walk through checkout, and a look at the animations by eye. The axe check is not in CI.

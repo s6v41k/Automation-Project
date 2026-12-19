@@ -43,11 +43,24 @@ services:
       retries: 1
       start_period: 5m
 
+  # Shared rate-limit counters (login attempts, emails sent): see app/rate_limit.py. Nothing precious in it.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   api:
     build:
       context: ./backend
     depends_on:
       mysql:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       mailpit:
         condition: service_started
@@ -55,6 +68,8 @@ services:
       DATABASE_URL: mysql+pymysql://${DB_USER}:${DB_PASSWORD}@mysql:3306/${DB_NAME}
       JWT_SECRET: ${JWT_SECRET}
       INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      MCP_API_KEY: ${MCP_API_KEY:-}
+      REDIS_URL: redis://redis:6379/0
       SMTP_HOST: ${SMTP_HOST}
       SMTP_PORT: ${SMTP_PORT}
       MAIL_FROM: ${MAIL_FROM}
@@ -93,7 +108,6 @@ services:
       - api
     environment:
       API_BASE_URL: http://api:8000
-      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
     ports:
       - "3333:3333"
     volumes:

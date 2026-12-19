@@ -4,7 +4,7 @@ from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.config import INTERNAL_API_KEY
+from app.config import INTERNAL_API_KEY, MCP_API_KEY
 from app.database import get_db
 from app.models import User
 from app.security import BEARER_CHALLENGE, decode_access_token, invalid_token_error
@@ -40,10 +40,14 @@ def staff_actor(
     MCP server) with the internal key, and a staff member signed in with their own
     account. Returns who it was, for the audit log."""
     if x_internal_key is not None:
-        if not hmac.compare_digest(x_internal_key.encode(), INTERNAL_API_KEY.encode()):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid internal API key")
-        request.state.staff_role = "admin"
-        return "automation"
+        key = x_internal_key.encode()
+        if hmac.compare_digest(key, INTERNAL_API_KEY.encode()):
+            request.state.staff_role = "admin"
+            return "automation"
+        if MCP_API_KEY and hmac.compare_digest(key, MCP_API_KEY.encode()):
+            request.state.staff_role = "support"
+            return "mcp"
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid internal API key")
     if credentials is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Staff sign-in required", headers=BEARER_CHALLENGE

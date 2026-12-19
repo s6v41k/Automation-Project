@@ -1,0 +1,215 @@
+{
+  "id": "weekly-digest-loopcasts",
+  "name": "LoopCasts \u2013 Weekly Digest",
+  "nodes": [
+    {
+      "id": "digest-schedule",
+      "name": "Monday Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "called-manually",
+      "name": "Run Now",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        460
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "get-weekly-report",
+      "name": "Get Weekly Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "parameters": {
+        "method": "GET",
+        "url": "http://api:8000/internal/reports/weekly",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-internal-api-key",
+          "name": "LoopCasts Internal API Key"
+        }
+      }
+    },
+    {
+      "id": "digest-ai",
+      "name": "AI - Write Summary",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.6,
+      "position": [
+        560,
+        300
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "promptType": "define",
+        "text": "=You write the opening paragraph of a weekly business digest for the owner of LoopCasts, a small video-course shop. Below are the week's totals as JSON (money in euros). Write 2 to 3 plain sentences in English: what stands out (best or worst number, a refund spike, a course doing well) and one thing worth looking at. Use only the numbers given; never invent figures or names. No greeting, no markdown, no bullet points.\n\n{{ JSON.stringify($json) }}",
+        "hasOutputParser": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "digest-gemini",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        560,
+        520
+      ],
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "cred-gemini",
+          "name": "Gemini"
+        }
+      }
+    },
+    {
+      "id": "compose-digest",
+      "name": "Compose Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const r = $('Get Weekly Report').first().json;\nconst ai = $input.first().json || {};\nconst summary = String(ai.text ?? ai.output ?? '').trim();\nconst eur = (n) => '\u20ac' + Number(n).toFixed(2);\nconst plans = Object.entries(r.new_paid_plans).map(([p, n]) => p + ' x' + n).join(', ') || 'none';\nconst top = r.top_courses.length\n  ? r.top_courses.map((c, i) => (i + 1) + '. ' + c.title + ' - ' + c.views + ' views, ' + c.lessons_completed + ' lessons finished').join('\\n')\n  : 'No course activity this week.';\nconst lines = [\n  'LoopCasts weekly digest, ' + r.period_start + ' to ' + r.period_end,\n  '',\n  summary ? summary + '\\n' : '',\n  'MONEY',\n  '  Paid invoices: ' + r.revenue.invoices + ' (' + eur(r.revenue.net) + ' net + ' + eur(r.revenue.vat) + ' VAT = ' + eur(r.revenue.total) + ')',\n  '  Refunds: ' + r.refunds.count + ' (' + eur(r.refunds.total) + ')',\n  '  Total after refunds: ' + eur(r.net_after_refunds),\n  '  Plans bought: ' + plans,\n  '',\n  'CUSTOMERS',\n  '  New sign-ups: ' + r.new_signups,\n  '  Accounts with a running plan: ' + r.active_customers,\n  '  Support tickets: ' + r.support_tickets,\n  '',\n  'TOP COURSES',\n  top,\n  '',\n  'These are totals only; no customer data is in this email. The request is in the audit log on the ops dashboard.'\n];\nreturn [{ json: { subject: 'Weekly digest ' + r.period_start + ' to ' + r.period_end + ': ' + eur(r.net_after_refunds) + ' after refunds', body: lines.join('\\n').replace(/\\n{3,}/g, '\\n\\n') } }];"
+      }
+    },
+    {
+      "id": "email-digest",
+      "name": "Email - Weekly Digest",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1120,
+        300
+      ],
+      "parameters": {
+        "fromEmail": "automation@loopcasts.example",
+        "toEmail": "admin@loopcasts.example",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.body }}",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": {
+          "id": "cred-smtp-mailpit",
+          "name": "Mailpit SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Monday Schedule": {
+      "main": [
+        [
+          {
+            "node": "Get Weekly Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Now": {
+      "main": [
+        [
+          {
+            "node": "Get Weekly Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Weekly Report": {
+      "main": [
+        [
+          {
+            "node": "AI - Write Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI - Write Summary",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI - Write Summary": {
+      "main": [
+        [
+          {
+            "node": "Compose Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Digest": {
+      "main": [
+        [
+          {
+            "node": "Email - Weekly Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "errorWorkflow": "error-workflow-loopcasts"
+  }
+}

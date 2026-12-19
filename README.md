@@ -252,9 +252,9 @@ endpoints — they don't duplicate any business logic.
   its email code), not for a shared key. A staff member is an ordinary account with `is_staff` set, and that is
   only ever done on the command line: `docker compose exec api python -m app.staff grant you@example.com`
   (`revoke` takes it away). The back-office endpoints (`/internal/*`) accept either a staff login or the
-  `INTERNAL_API_KEY`, which is what n8n and the MCP server use. Every change made through them (switching an
+  `INTERNAL_API_KEY` (what n8n uses, admin rights) or the narrower `MCP_API_KEY`. Every change made through them (switching an
   account on or off, extending a plan, matching a payment, editing the catalogue, granting staff) is written
-  to the `audit_log` table with who did it (`staff:<email>`, `automation` or `cli`) and shows at the bottom
+  to the `audit_log` table with who did it (`staff:<email>`, `automation`, `mcp` or `cli`) and shows at the bottom
   of the dashboard. The dashboard also has a **Customers** section: search by email, give a customer 7, 30,
   90 or 365 more days, switch an account on or off.
   **Roles**: staff are `admin` or `support`. Grant with `python -m app.staff grant you@example.com support`
@@ -284,6 +284,13 @@ endpoints — they don't duplicate any business logic.
   header): expiring/lapsed accounts, deactivate/reactivate, unmatched
   payments and their invoice candidates, payment matching. This is what the
   n8n workflow, the ops dashboard, and the MCP server all call.
+- **MCP server keys**: the MCP server (`http://localhost:3333/mcp`) holds no secret. A client sends
+  `Authorization: Bearer <key>` and the server passes that key to the API on every call (no header: 401).
+  `MCP_API_KEY` (in `.env`) acts as a support-level staff member: it can list and switch accounts, but
+  matching payments, refunds, the catalogue, promo codes, the accounting export and the weekly report are
+  refused (403). The full `INTERNAL_API_KEY` works too and is admin. A leaked MCP key is therefore not a
+  leaked money key; rotate it by changing `MCP_API_KEY` and restarting the `api` container. Claude Desktop
+  style config: `"headers": {"Authorization": "Bearer <MCP_API_KEY>"}`.
 
 ## Phase 4: the graded n8n automation
 
@@ -300,6 +307,12 @@ endpoints — they don't duplicate any business logic.
 `n8n/workflows/course-reminders.json` is a small second workflow: every day at 10:00 it calls
 `POST /internal/reminders/continue` (the "carry on with your course" emails) and, if anyone was
 emailed, sends the admin a summary. Import and publish it like the others (`course-reminders-loopcasts`).
+
+`n8n/workflows/weekly-digest.json` (`weekly-digest-loopcasts`) is the admin's Monday-morning digest: at 08:00
+it reads `GET /internal/reports/weekly` (admin only: paid invoices, refunds, plans bought, sign-ups, running
+plans, tickets, top courses; totals only, no customer data), asks Gemini for a two-sentence summary of those
+totals and emails the result. If the AI step fails the email still goes out without the paragraph. Run it by
+hand with `n8n execute --id=weekly-digest-loopcasts`.
 
 `n8n/workflows/error-workflow.json` emails an admin if the main workflow
 fails (wired up via the workflow's `errorWorkflow` setting).
@@ -379,10 +392,10 @@ succeeded for two intervals.
 
 ## Known simplifications
 
-- Rate limiting is in-memory per-process — fine for this single-container
-  dev deployment, would need a shared store (Redis) for anything else.
-- The MCP server has no auth beyond the shared `INTERNAL_API_KEY` (in the production-style run it
-  listens on this computer only). The ops dashboard uses staff logins, but staff are all equal: there are
-  no roles (a staff member can do everything the dashboard offers).
+- Rate limiting keeps its counters in Redis (`REDIS_URL`; the compose file starts one), so several API
+  workers share them. Without `REDIS_URL` it falls back to per-process memory, and it does the same for a
+  call if Redis stops answering (logins keep working).
+- The MCP server has no accounts of its own: every caller sends a key (`Authorization: Bearer <key>`) and the
+  API decides what it may do (see "MCP server"). In the production-style run it listens on this computer only.
 
 See `CONTRIBUTING.md` for the branch model and PR flow.
