@@ -17,7 +17,7 @@ async function toggle(event, field) {
   saving.value = true;
   try {
     await auth.setPreferences({ [field]: enabled });
-    toasts.success(t(`prefs.${field === "email_reminders" ? "rem" : "new"}${enabled ? "On" : "Off"}`));
+    toasts.success(t(`prefs.${{ email_reminders: "rem", email_new_courses: "new", email_course_nudges: "nudge" }[field]}${enabled ? "On" : "Off"}`));
   } catch (err) {
     // Put the box back: what's shown must match what's actually saved.
     event.target.checked = !enabled;
@@ -42,6 +42,16 @@ async function toggle(event, field) {
       >
         <span class="font-medium text-ink">{{ $t("prefs.remTitle") }}</span><br />
         {{ $t("prefs.remText") }}
+      </AppCheckbox>
+      <AppCheckbox
+        id="pref-nudges"
+        class="mt-5"
+        :model-value="auth.user.email_course_nudges"
+        :disabled="saving"
+        @change="toggle($event, 'email_course_nudges')"
+      >
+        <span class="font-medium text-ink">{{ $t("prefs.nudgeTitle") }}</span><br />
+        {{ $t("prefs.nudgeText") }}
       </AppCheckbox>
       <AppCheckbox
         id="pref-new-courses"

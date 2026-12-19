@@ -37,6 +37,12 @@ import { GRACE_PERIOD_DAYS, WITHDRAWAL_DAYS } from "../../config/company";
       before you order. The price you see there is the price you pay — there are no extra fees. We may change
       prices for future orders; a change never affects an order you've already placed.
     </p>
+    <p>
+      <strong>Invite codes.</strong> Every customer has a personal invite code. A friend who has never paid for a
+      plan can use it for a discount on their first plan, and once that plan is paid the code's owner gets extra
+      days of access. The reward is withdrawn if the friend's payment is refunded in full. A code can't be used on
+      your own account, and we may stop a code, or a reward, that was obtained by abuse.
+    </p>
 
     <h2>4. Ordering and paying</h2>
     <ul>

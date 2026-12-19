@@ -74,6 +74,8 @@ class User(Base):
     # "A new course is out" emails: opt-in (marketing), so off until the customer ticks it.
     # The code this customer gives to friends (app/referral.py); made on first use.
     referral_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # "Carry on with your course" nudges: their own opt-in, separate from renewal reminders.
+    email_course_nudges: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false())
     email_new_courses: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false())
     # Staff may open the ops dashboard with their own login. Granted from the
     # command line only (python -m app.staff grant <email>), never through the site.

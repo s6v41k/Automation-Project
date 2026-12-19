@@ -104,3 +104,43 @@ def test_cancelling_an_order_with_an_invite_code_works(client, logged_in_user):
     _friend, headers = logged_in_user(email="friend@example.com")
     order = _buy(client, headers, code).json()
     assert client.post(f"/orders/{order['id']}/cancel", headers=headers).status_code == 200
+
+
+def _friend_paid(client, db_session, logged_in_user):
+    owner, owner_headers = logged_in_user(email="owner@example.com")
+    code = _code(client, owner_headers)
+    _friend, headers = logged_in_user(email="friend@example.com")
+    order = _buy(client, headers, code).json()
+    _pay(db_session, order)
+    db_session.expire_all()
+    assert db_session.get(User, owner.id).end_date == date.today() + timedelta(days=30)
+    invoice = db_session.query(Invoice).filter(Invoice.invoice_number == order["invoice_number"]).one()
+    return owner, owner_headers, invoice
+
+
+def test_a_full_refund_takes_the_inviters_reward_back(client, db_session, logged_in_user, no_real_email):
+    from app.billing import refund_invoice
+
+    owner, owner_headers, invoice = _friend_paid(client, db_session, logged_in_user)
+    refund_invoice(db_session, invoice, "test")
+    db_session.commit()
+    db_session.expire_all()
+    owner = db_session.get(User, owner.id)
+    assert owner.end_date == date.today() and owner.active is False
+    assert client.get("/referrals/me", headers=owner_headers).json()["friends_paid"] == 0
+    assert any("withdrawn" in c.args[1] for c in no_real_email.call_args_list)
+    # and the same order can't pay a second reward
+    settle_invoice(db_session, db_session.get(Invoice, invoice.id))
+    db_session.commit()
+    db_session.expire_all()
+    assert db_session.get(User, owner.id).end_date == date.today()
+
+
+def test_a_proportional_refund_keeps_the_reward(client, db_session, logged_in_user):
+    from app.billing import refund_invoice
+
+    owner, _headers, invoice = _friend_paid(client, db_session, logged_in_user)
+    refund_invoice(db_session, invoice, "test", amount=5.0)
+    db_session.commit()
+    db_session.expire_all()
+    assert db_session.get(User, owner.id).end_date == date.today() + timedelta(days=30)

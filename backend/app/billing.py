@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.config import PRODUCT_RENEWAL_DAYS
 from app.models import Invoice, InvoiceStatus, User, utcnow_naive
-from app.referral import reward_referrer
+from app.referral import reverse_reward, reward_referrer
 from app.team import sync_members
 
 
@@ -66,6 +66,8 @@ def refund_invoice(db: Session, invoice: Invoice, ref: str, amount: float | None
     invoice.refunded_at = utcnow_naive()
     invoice.refund_ref = ref
     invoice.refund_amount = invoice_total(invoice) if amount is None else amount
+    if invoice.refund_amount >= invoice_total(invoice):
+        reverse_reward(db, invoice)
     if not invoice.order or not invoice.order.user_id:
         return "no account to change"
     user = db.get(User, invoice.order.user_id)

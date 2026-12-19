@@ -98,6 +98,7 @@ def export_my_data(response: Response, user: User = Depends(get_current_user), d
             "email_verified": user.email_verified,
             "renewal_reminder_emails": user.email_reminders,
             "new_course_emails": user.email_new_courses,
+            "course_nudge_emails": user.email_course_nudges,
             "invite_code": user.referral_code,
             "terms_accepted_at": user.terms_accepted_at.isoformat() + "Z" if user.terms_accepted_at else None,
             "terms_version": user.terms_version,
@@ -228,6 +229,8 @@ def update_preferences(
         user.email_reminders = payload.email_reminders
     if payload.email_new_courses is not None:
         user.email_new_courses = payload.email_new_courses
+    if payload.email_course_nudges is not None:
+        user.email_course_nudges = payload.email_course_nudges
     db.commit()
     db.refresh(user)
     return user
@@ -245,5 +248,6 @@ def unsubscribe(payload: UnsubscribeRequest, db: Session = Depends(get_db)):
     if user:
         user.email_reminders = False
         user.email_new_courses = False  # the link in any of our emails stops all of them
+        user.email_course_nudges = False
         db.commit()
     return StatusResponse()

@@ -54,6 +54,7 @@ def test_a_database_from_before_migrations_is_adopted_not_recreated(tmp_path):
         connection.execute(text("ALTER TABLE users DROP COLUMN nudged_at"))
         connection.execute(text("ALTER TABLE users DROP COLUMN staff_role"))
         connection.execute(text("ALTER TABLE users DROP COLUMN email_new_courses"))
+        connection.execute(text("ALTER TABLE users DROP COLUMN email_course_nudges"))
         connection.execute(text("ALTER TABLE courses DROP COLUMN announced_at"))
         connection.execute(text("ALTER TABLE users DROP COLUMN referral_code"))
         connection.execute(text("ALTER TABLE orders DROP COLUMN referrer_id"))

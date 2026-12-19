@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from sqlalchemy.orm import Session
 
 from app.config import REFERRAL_PERCENT_OFF, REFERRAL_REWARD_DAYS
-from app.email import send_referral_reward_email, send_safely
+from app.email import send_referral_reversed_email, send_referral_reward_email, send_safely
 from app.models import Invoice, InvoiceStatus, Order, PromoCode, User, utcnow_naive
 from app.promo import PromoError, normalise
 from app.team import sync_members
@@ -74,6 +74,26 @@ def reward_referrer(db: Session, invoice: Invoice) -> None:
     referrer.active = True
     sync_members(db, referrer)
     send_safely(send_referral_reward_email, referrer.email, REFERRAL_REWARD_DAYS, referrer.end_date.isoformat())
+
+
+def reverse_reward(db: Session, invoice: Invoice) -> None:
+    """The friend got all their money back: take the referrer's days back too, so a payment that is
+    refunded straight away can't be used to farm free days. A partial or proportional refund keeps the
+    reward (the friend did use the plan). The caller commits."""
+    order = invoice.order
+    if not order or not order.referrer_id or order.referral_rewarded_at is None:
+        return
+    referrer = db.get(User, order.referrer_id)
+    order.referral_rewarded_at = None
+    order.referrer_id = None  # one reward per order, and this one is gone for good
+    if referrer is None:
+        return
+    if referrer.end_date:
+        referrer.end_date = referrer.end_date - timedelta(days=REFERRAL_REWARD_DAYS)
+        if referrer.end_date <= date.today():
+            referrer.active = False
+        sync_members(db, referrer)
+    send_safely(send_referral_reversed_email, referrer.email, REFERRAL_REWARD_DAYS)
 
 
 def stats(db: Session, user: User) -> dict:

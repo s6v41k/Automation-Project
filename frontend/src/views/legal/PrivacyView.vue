@@ -31,7 +31,7 @@ import { COMPANY } from "../../config/company";
           <td>
             <strong>Account:</strong> email address, password (stored only as a bcrypt hash — never in
             readable form), your plan and its start/end dates, whether access is active, whether your
-            email is verified, your email preferences (reminders, new-course emails), your personal invite code
+            email is verified, your email preferences (renewal reminders, course reminders, new-course emails), your personal invite code
           </td>
           <td>To create and run your account and give you access to what you bought</td>
           <td>Contract</td>
@@ -212,8 +212,8 @@ import { COMPANY } from "../../config/company";
         request.
       </li>
       <li>
-        <strong>Stop reminder or new-course emails</strong> (plan renewal, "carry on with your course", new releases) — the switches on your account
-        page, or the unsubscribe link in the email itself. New-course emails are off until you switch them on.
+        <strong>Stop reminder, course-reminder or new-course emails</strong> (plan renewal, "carry on with your course", new releases) — the switches on your account
+        page, or the unsubscribe link in the email itself. Course-reminder and new-course emails are off until you switch them on.
       </li>
     </ul>
     <p>

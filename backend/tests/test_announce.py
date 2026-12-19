@@ -64,7 +64,7 @@ def test_the_preference_is_opt_in_and_changes_independently(client, logged_in_us
 def test_the_unsubscribe_link_stops_both_kinds(client, db_session, make_user):
     from app.security import create_unsubscribe_token
 
-    user = make_user(email="both@example.com", email_new_courses=True)
+    user = make_user(email="both@example.com", email_new_courses=True, email_course_nudges=True)
     assert client.post("/unsubscribe", json={"token": create_unsubscribe_token(user.id)}).status_code == 200
     db_session.refresh(user)
-    assert (user.email_reminders, user.email_new_courses) == (False, False)
+    assert (user.email_reminders, user.email_new_courses, user.email_course_nudges) == (False, False, False)

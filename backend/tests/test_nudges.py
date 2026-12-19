@@ -18,6 +18,7 @@ def _course(db_session, title="Webhooks from zero", status=CourseStatus.live):
 
 
 def _customer(make_user, **overrides):
+    overrides.setdefault("email_course_nudges", True)
     return make_user(end_date=FUTURE, **overrides)
 
 
@@ -96,7 +97,7 @@ def test_only_unfinished_courses_count(client, db_session, make_user, course, in
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"email_reminders": False},
+        {"email_course_nudges": False},
         {"active": False},
         {"email_verified": False},
         {"end_date": date.today() - timedelta(days=1)},
@@ -176,3 +177,10 @@ def test_finishing_a_course_emails_the_certificate(client, db_session, logged_in
     no_real_email.assert_not_called()  # no second email for the same certificate
 
 
+
+
+def test_nudges_are_off_until_the_customer_switches_them_on(client, db_session, make_user, course, internal_headers):
+    user = make_user(end_date=FUTURE)  # a brand-new account: reminders on, nudges not
+    assert (user.email_reminders, user.email_course_nudges) == (True, False)
+    _progress(db_session, user, course, days_ago=10)
+    assert _run(client, internal_headers, dry_run="true").json()["items"] == []

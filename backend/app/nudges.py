@@ -34,7 +34,7 @@ def find_nudges(db: Session, idle_days: int = NUDGE_IDLE_DAYS) -> list[Nudge]:
         for u in db.query(User).filter(
             User.active.is_(True),
             User.email_verified.is_(True),
-            User.email_reminders.is_(True),
+            User.email_course_nudges.is_(True),
             User.end_date.isnot(None),
             User.end_date >= date.today(),
             (User.nudged_at.is_(None)) | (User.nudged_at < now - timedelta(days=NUDGE_COOLDOWN_DAYS)),

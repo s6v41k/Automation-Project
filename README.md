@@ -190,7 +190,7 @@ endpoints — they don't duplicate any business logic.
   `/register?ref=CODE`, which pre-fills it) and gets 10% off a first plan; when that invoice is paid, by card
   or a matched transfer, the owner gets 30 more days, once per order, plus an email. Not valid on your own code
   or after a paid plan. Set `REFERRAL_PERCENT_OFF` / `REFERRAL_REWARD_DAYS` to change the numbers. The reward
-  is not taken back if the friend is later refunded (see `docs/COMPLIANCE.md`).
+  is taken back if the friend is later refunded in full (a proportional refund keeps it).
 - **Related courses**: a course page ends with up to three similar live courses (same level, shared title
   words, and what other customers saved together with it). `GET /courses/{id}/related`.
 - **New-course emails**: opt-in (off by default) switch on the account page. The first time staff publish a
@@ -200,8 +200,8 @@ endpoints — they don't duplicate any business logic.
 - **Certificate and "carry on" emails**: claiming a certificate emails it (PDF attached) once, and
   `POST /internal/reminders/continue` (staff login or the internal key; `?dry_run=true` previews) emails
   customers with a live plan who left a course unfinished for 7+ days (and under 60), with a link to the next
-  lesson and a one-click unsubscribe. At most one email per customer per 21 days, only for those with reminders
-  on, and only successful sends count, so a mail-server outage is retried next run. Staff can preview and send
+  lesson and a one-click unsubscribe. At most one email per customer per 21 days, only for those who switched
+  "Course reminders" on (opt-in, off by default, separate from renewal reminders), and only successful sends count, so a mail-server outage is retried next run. Staff can preview and send
   from the dashboard's "Course reminders"; the n8n workflow can call it daily. Runs are audited.
 - **Course reviews and sorting**: a customer who has started a course (any saved lesson progress) can give
   it 1 to 5 stars and a short text under a name they choose (emails are refused: reviews are public). One

@@ -251,6 +251,29 @@ def send_referral_reward_email(to: str, days: int, new_end_date: str) -> None:
     )
 
 
+def send_referral_reversed_email(to: str, days: int) -> None:
+    send_multilingual(
+        to,
+        [
+            (
+                "Invite reward withdrawn",
+                (f"The friend you invited was refunded in full, so the {days} days we added to your access have been taken back. "
+                "Invite rewards only stay when the plan stays paid."),
+            ),
+            (
+                "Uitnodigingsbonus ingetrokken",
+                (f"De vriend die u uitnodigde, kreeg alles terugbetaald, dus de {days} dagen die we aan uw toegang toevoegden, zijn teruggenomen. "
+                "Een uitnodigingsbonus blijft alleen bestaan zolang het abonnement betaald blijft."),
+            ),
+            (
+                "Bonus de parrainage retirée",
+                (f"L'ami que vous avez invité a été remboursé intégralement : les {days} jours ajoutés à votre accès ont donc été retirés. "
+                "Un bonus de parrainage ne reste que tant que la formule reste payée."),
+            ),
+        ],
+    )
+
+
 def send_order_confirmation_email(
     to: str,
     invoice_number: str,
