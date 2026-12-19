@@ -1,0 +1,15 @@
+# Production image: build the site once, serve the static files with Caddy.
+# Caddy also proxies /api to the backend, so the site and the API share one
+# address (no CORS) and it can get a real HTTPS certificate by itself.
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+# The API is reached through the same address, under /api (see Caddyfile).
+ENV VITE_API_BASE_URL=/api
+RUN npm run build
+
+FROM caddy:2-alpine
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/dist /srv

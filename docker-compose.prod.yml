@@ -1,0 +1,75 @@
+# Production-style run. Use it on top of the normal file:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# What changes: the site is a built bundle behind Caddy (one address for site and
+# API, HTTPS-ready), the API runs without auto-reload and from the image rather than
+# your source folder, the database and API are no longer reachable from outside the
+# machine, and the tools (Grafana, n8n, ...) listen on this computer only.
+# Stop the development stack first: both want the same ports.
+
+services:
+  mysql:
+    ports: !reset []
+
+  api:
+    restart: unless-stopped
+    ports: !reset []
+    volumes:
+      - ./starting-point:/starting-point:ro
+    environment:
+      FRONTEND_URL: ${PUBLIC_URL:-http://localhost}
+    # One worker on purpose: the rate limiter keeps its counters in memory.
+    # --proxy-headers makes the rate limits see the visitor's address, not Caddy's;
+    # safe because nothing but Caddy can reach the API.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  web:
+    restart: unless-stopped
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    depends_on:
+      api:
+        condition: service_healthy
+    environment: !override
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes: !reset []
+
+  mcp:
+    restart: unless-stopped
+    ports: !override
+      - "127.0.0.1:3333:3333"
+
+  mailpit:
+    ports: !override
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+  n8n:
+    ports: !override
+      - "127.0.0.1:5678:5678"
+
+  prometheus:
+    ports: !override
+      - "127.0.0.1:9090:9090"
+
+  alertmanager:
+    ports: !override
+      - "127.0.0.1:9093:9093"
+
+  grafana:
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    ports: !override
+      - "127.0.0.1:3000:3000"

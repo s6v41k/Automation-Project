@@ -90,9 +90,9 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
    `THIRD_PARTY_LICENSES.md`.
 7. **Existing customers from the historical export never accepted these terms** (`terms_accepted_at` is
    empty for them). Notify them, or add a re-acceptance step.
-8. Production hardening not yet done: Grafana anonymous access and default admin password, `/metrics` and
-   `/docs` open to the world, rate limiting by IP behind a reverse proxy (needs trusted-proxy headers),
-   in-memory rate limiter (needs Redis once there's more than one process), backups only on the same machine
+8. Production hardening. Done in `docker-compose.prod.yml` (README: Production-style run): Grafana
+   anonymous access and the default password, `/metrics` and `/docs` not public, trusted-proxy headers for
+   rate limiting, security headers, internal ports closed. Still open: in-memory rate limiter (needs Redis once there's more than one process), backups only on the same machine
    (see item 12), and `/admin` + the MCP server are protected
    by one shared key with no per-person login or audit log.
 9. **Not verified in a browser or with assistive technology.** Contrast is measured and layouts were checked in headless-browser screenshots (desktop and 390px mobile), but the animations were not

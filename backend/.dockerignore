@@ -1,0 +1,7 @@
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+# generated demo passwords and scratch databases never belong in an image
+seed_passwords.txt
+test_seed.db

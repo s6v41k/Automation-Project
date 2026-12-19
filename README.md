@@ -46,6 +46,36 @@ materials. This repo rebuilds it as a proper product:
 To reset everything and reseed from scratch: `scripts/reset_env.sh` (wipes
 all containers/volumes first — destructive, local dev only).
 
+### Production-style run
+
+The normal `docker compose up` is the development setup (live reload, every port open). For a
+run that behaves like a deployment:
+
+```bash
+docker compose down
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+Then open <http://localhost> (port 80). What's different:
+
+- The site is a built bundle served by Caddy, with the API under `/api` on the same address, so
+  there is no CORS and no port 5173/8000. Security headers (CSP, no framing, no sniffing) are set,
+  built files are cached for a year, and `/api/metrics` and `/api/docs` are not reachable from outside
+  (Prometheus still reads the metrics inside the Docker network).
+- The API runs from the image without auto-reload, behind the proxy (`--proxy-headers`, so rate limits
+  see the visitor's address). MySQL and the API have no published ports.
+- Grafana, n8n, Mailpit, Prometheus and the MCP server listen on this computer only
+  (`127.0.0.1`). Grafana has no anonymous access and takes its admin password from
+  `GRAFANA_ADMIN_PASSWORD`. Grafana only reads that variable when its data is first created, so on a
+  machine that already has the data run: `docker compose exec grafana sh -c 'grafana cli admin
+  reset-admin-password "$GF_SECURITY_ADMIN_PASSWORD"'`.
+- Set `PUBLIC_URL` (emails and certificate QR codes use it) and `SITE_ADDRESS` in `.env`:
+  `:80` is plain http, `localhost` is https with a local certificate (the browser warns once), and a real
+  domain such as `shop.example.com` gets a real certificate automatically (ports 80 and 443 must
+  reach this machine). Nothing else has to change when a domain exists.
+- Mailpit is still the mail server (nothing leaves the machine). Point `SMTP_HOST`/`SMTP_PORT` at a real
+  provider to send real emails.
+
 ## Architecture
 
 ```
@@ -247,6 +277,8 @@ succeeded for two intervals.
 - Rate limiting is in-memory per-process — fine for this single-container
   dev deployment, would need a shared store (Redis) for anything else.
 - The MCP server and the ops dashboard don't have their own auth beyond a
-  shared key — acceptable for local dev, not for exposing either publicly.
+  shared key — acceptable for local dev, not for exposing either publicly. (In the
+  production-style run the MCP server listens on this computer only; `/admin` is still
+  reachable through the site and protected by the key alone.)
 
 See `CONTRIBUTING.md` for the branch model and PR flow.
