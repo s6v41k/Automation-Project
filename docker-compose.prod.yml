@@ -33,6 +33,14 @@ services:
       retries: 5
       start_period: 60s
 
+  # Off-site backups (profile "offsite"): here the videos come from the volume the API writes to.
+  offsite:
+    volumes: !override
+      - ./scripts/offsite-backup.sh:/scripts/offsite-backup.sh:ro
+      - ./backups:/backups
+      - videos:/videos:ro
+      - offsite_state:/state
+
   web:
     restart: unless-stopped
     # its own image name, so building this never replaces the development image

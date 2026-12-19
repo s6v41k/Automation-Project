@@ -105,9 +105,7 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
 11. **Certificates:** they only certify completing the in-platform lessons (no accreditation is claimed). The
    public verification page shows name, course and date to anyone with the code; the code is random (64 bits) and
    the endpoint is rate-limited, but tell users that sharing a link shares their name.
-12. **Backups:** dumps in `./backups` contain every table, including personal data, for 14 days (Privacy §8). Move
-   them off-site and encrypt them in production, and keep the 14 days in step with the policy. After restoring a
-   backup, re-run the account deletions requested since it was taken.
+12. **Backups:** dumps in `./backups` contain every table, including personal data, for 14 days (Privacy §8). The `offsite` service (README: Backups) copies them and the lesson videos to an S3-compatible bucket, encrypted on this machine before upload (rclone crypt), mirrors the 14-day retention, and restores the newest dump after each upload to prove it works. What is still on you: choose the real bucket (and a provider with an EU region, listed on `/subprocessors`), keep a copy of `BACKUP_ENCRYPTION_PASSPHRASE` somewhere else (lose it and the copies are unreadable), and encrypt the server's own disk (MySQL volume, videos): that is a host or hosting-provider setting, not code. After restoring a backup, re-run the account deletions requested since it was taken.
 13. **Card payments (Stripe):** off until the keys are set. Stripe is listed as a subprocessor and in Privacy §4
    (that is why the legal version was bumped to 2026-12-19). Before going live: create the Stripe account in
    the company's name, register the webhook endpoint, test with Stripe's test cards, and check Stripe's

@@ -377,9 +377,36 @@ succeeded for two intervals.
 - List: `ls backups/` · logs: `docker compose logs backup`
 - Restore (replaces the current data, stops the API meanwhile, asks you to type `RESTORE`):
   `scripts/db-restore.sh backups/loopcasts-YYYYMMDD-HHMMSS.sql.gz`
-- Dumps hold personal data and sit next to the database. For production copy them off the machine
-  (object storage, another host) and encrypt them; `backups/` is git-ignored. n8n's own data (its
+- Dumps hold personal data and sit next to the database; `backups/` is git-ignored. n8n's own data (its
   credentials) lives in the `n8n_data` volume and is **not** covered; the workflows are in git.
+
+### Off-site copy (encrypted)
+
+`docker compose --profile offsite up -d` starts the `offsite` service (rclone). Every
+`OFFSITE_INTERVAL_HOURS` (24) it encrypts the dumps **and the uploaded lesson videos** on this machine
+(rclone `crypt`: file contents and file names, keyed by `BACKUP_ENCRYPTION_PASSPHRASE`) and uploads them to
+an S3-compatible bucket. Dumps are mirrored, so the remote keeps the same 14 days as `./backups`
+(the retention the Privacy Policy promises); videos are only added, never deleted remotely.
+
+After every upload it **restores the newest dump from the bucket** (download, decrypt, `gzip -t`, check
+that the dump ran to its end). Only then is the run marked good; the service turns **unhealthy** if no
+verified upload happened for two intervals. A wrong passphrase fails the check, so a mistyped key can't
+pass for a working backup.
+
+- In development the bucket is the bundled `s3` service (rclone serving a folder over S3). For a real
+  one (AWS S3, Backblaze B2, Scaleway, ...) set `OFFSITE_S3_ENDPOINT`, `OFFSITE_S3_PROVIDER`,
+  `OFFSITE_S3_BUCKET` and the access key and secret in `.env` and start only `offsite`.
+- What is stored: `docker compose --profile offsite run --rm offsite list`
+- Check a restore by hand: `... run --rm offsite verify`
+- Get a dump back and restore it:
+  `docker compose --profile offsite run --rm offsite fetch loopcasts-YYYYMMDD-HHMMSS.sql.gz`, then
+  `scripts/db-restore.sh backups/loopcasts-YYYYMMDD-HHMMSS.sql.gz`. Videos come back with
+  `rclone copy` from the same encrypted remote.
+- **Keep a copy of `BACKUP_ENCRYPTION_PASSPHRASE` somewhere other than this machine.** Lose it and the
+  off-site backups are unreadable, to everyone, including you.
+- Not covered by this: encryption of the live disk (the MySQL volume and the videos on the server). That
+  is the host's job (full-disk encryption such as BitLocker or LUKS, or the hosting provider's encrypted
+  volumes), not something a compose file can switch on.
 
 ## Testing
 

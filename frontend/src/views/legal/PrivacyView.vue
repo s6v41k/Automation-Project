@@ -240,7 +240,8 @@ import { COMPANY } from "../../config/company";
     </p>
     <p>
       We keep automatic database backups for <strong>14 days</strong>, so we can recover
-      from a failure. When you delete your account, your data is gone from the live system straight away and
+      from a failure. A copy is kept at a storage provider, encrypted on our side before it is uploaded, so the
+      provider cannot read it, and it follows the same 14 days. When you delete your account, your data is gone from the live system straight away and
       disappears from the backups as they expire, at most 14 days later; if we ever have to restore a backup
       we erase accounts that were already deleted again.
     </p>
