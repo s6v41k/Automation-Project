@@ -142,7 +142,7 @@ async function copyReference() {
         <div
           :class="[
             'card ticks flex h-full flex-col p-4 transition-shadow',
-            selected?.product === plan.product && 'border-accent shadow-[0_0_30px_-8px_rgb(61_220_255/0.55)]',
+            selected?.product === plan.product && 'border-accent shadow-[0_0_30px_-8px_rgb(var(--glow)/0.55)]',
           ]"
         >
           <p class="font-mono text-[11px] uppercase tracking-[0.16em] text-accent">{{ plan.product }}</p>

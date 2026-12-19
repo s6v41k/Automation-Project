@@ -174,6 +174,10 @@ endpoints — they don't duplicate any business logic.
   dashboard "Accounting"): one row per invoice dated in that month plus negative credit-note rows for refunds
   made in it (net, VAT, total, customer, VAT number, country, status, how it was paid). Cells that would run as
   spreadsheet formulas are neutralised, the file opens in Excel (BOM), and every download is audited.
+- **Light and dark theme**: a sun/moon button in the header. With no choice made the system setting decides;
+  the choice is kept in this browser (`localStorage`). All colours are tokens in `frontend/src/style.css`
+  (`:root[data-theme="light"]` overrides them) and `public/theme-init.js` sets the theme before the first
+  paint, so there is no dark flash and a strict CSP still holds.
 - **Invite friends**: every customer has a personal code (`FRIEND-XXXXXX`, shown in the account page with a
   copy-link button; `GET /referrals/me`). A friend types it in the promo box (or arrives through
   `/register?ref=CODE`, which pre-fills it) and gets 10% off a first plan; when that invoice is paid, by card

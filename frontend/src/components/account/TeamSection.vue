@@ -102,7 +102,7 @@ function leave() {
             v-for="(used, i) in seats"
             :key="i"
             class="h-3.5 w-3.5 rounded-[3px] border transition-colors duration-500"
-            :class="used ? 'border-accent bg-accent shadow-[0_0_10px_rgb(61_220_255/0.55)]' : 'border-rule-strong'"
+            :class="used ? 'border-accent bg-accent shadow-[0_0_10px_rgb(var(--glow)/0.55)]' : 'border-rule-strong'"
             :style="{ transitionDelay: `${i * 70}ms` }"
           />
         </ul>

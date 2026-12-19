@@ -21,7 +21,7 @@ const STEPS = [
     <ol class="mt-6">
       <li v-for="(step, i) in STEPS" :key="step.title" class="rise relative flex gap-4 pb-7 last:pb-0" :style="{ '--i': i + 3 }">
         <span
-          class="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-accent/60 bg-paper font-mono text-xs font-medium text-accent shadow-[0_0_18px_-4px_rgb(61_220_255/0.7)]"
+          class="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-accent/60 bg-paper font-mono text-xs font-medium text-accent shadow-[0_0_18px_-4px_rgb(var(--glow)/0.7)]"
         >
           0{{ i + 1 }}
         </span>
@@ -51,7 +51,7 @@ const STEPS = [
   top: 44px;
   bottom: 4px;
   width: 2px;
-  background: linear-gradient(to bottom, rgb(61 220 255 / 0.55) 50%, transparent 50%) 0 0 / 2px 16px repeat-y;
+  background: linear-gradient(to bottom, rgb(var(--glow) / 0.55) 50%, transparent 50%) 0 0 / 2px 16px repeat-y;
   animation: flow-y 0.9s linear infinite;
 }
 .packet {
@@ -62,7 +62,7 @@ const STEPS = [
   height: 8px;
   border-radius: 9999px;
   background: var(--color-accent);
-  box-shadow: 0 0 12px 2px rgb(61 220 255 / 0.8);
+  box-shadow: 0 0 12px 2px rgb(var(--glow) / 0.8);
   animation: packet-y 2.6s ease-in-out infinite;
 }
 </style>

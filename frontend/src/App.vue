@@ -4,6 +4,7 @@ import { useAuthStore } from "./stores/auth";
 import ConsentBanner from "./components/ConsentBanner.vue";
 import ToastHost from "./components/ui/ToastHost.vue";
 import UserMenu from "./components/UserMenu.vue";
+import ThemeToggle from "./components/ui/ThemeToggle.vue";
 import ChatWidget from "./components/help/ChatWidget.vue";
 import BlueprintBackdrop from "./components/ui/BlueprintBackdrop.vue";
 import { COMPANY, LEGAL_LINKS } from "./config/company";
@@ -50,6 +51,7 @@ const auth = useAuthStore();
           >
             Help
           </RouterLink>
+          <ThemeToggle />
           <UserMenu v-if="auth.isAuthenticated" />
           <template v-else>
             <RouterLink to="/register" class="text-ink-soft transition-colors hover:text-ink">Sign up</RouterLink>

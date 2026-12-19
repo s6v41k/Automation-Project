@@ -115,7 +115,7 @@ watch(() => route.fullPath, () => close());
 }
 .menu-item:hover,
 .menu-item:focus-visible {
-  background: rgb(61 220 255 / 0.1);
+  background: rgb(var(--glow) / 0.1);
   color: var(--color-ink);
 }
 

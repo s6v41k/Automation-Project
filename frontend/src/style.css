@@ -32,6 +32,7 @@
   --color-amber: #ffbf5f;
   --color-danger: #ff8fa0;
   --color-success: #62e8a8;
+  --color-shimmer: #ffffff; /* the bright band in animated headline words */
 
   --animate-shake: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
   --animate-rise: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -58,9 +59,48 @@
   }
 }
 
+/* Variables that are not colour utilities: RGB triplets so alpha can be added. */
+:root {
+  --glow: 61 220 255; /* = accent */
+  --sheen: 160 190 255; /* skeleton shimmer */
+}
+
+/* ── light theme ─────────────────────────────────────────────────────────────
+   The same tokens, a daylight sheet. Chosen with the header toggle, or by the
+   system setting when nothing was chosen (public/theme-init.js sets data-theme
+   before first paint). Contrast re-measured: see docs/COMPLIANCE.md. */
+:root[data-theme="light"] {
+  --color-paper: #f3f7fc;
+  --color-paper-deep: #e6eef8;
+  --color-panel: #ffffff;
+  --color-panel-2: #e9f0f9;
+  --color-rule: #cddbec;
+  --color-rule-strong: #67829f;
+  --color-ink: #0b1b33;
+  --color-ink-soft: #2f435c;
+  --color-muted: #51657f;
+  --color-accent: #02648c;
+  --color-on-accent: #ffffff;
+  --color-amber: #8a5a00;
+  --color-danger: #b3261e;
+  --color-success: #147244;
+  --color-shimmer: #38bdf8;
+  --glow: 2 100 140;
+  --sheen: 40 70 120;
+}
+:root[data-theme="light"] body {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cpath d='M94 100.5h12M100.5 94v12' stroke='%2302648c' stroke-opacity='.3' fill='none'/%3E%3C/svg%3E"),
+    linear-gradient(to right, rgb(var(--glow) / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--glow) / 0.06) 1px, transparent 1px);
+}
+
 html {
   color-scheme: dark; /* native controls, scrollbars and autofill follow the theme */
   scroll-behavior: smooth;
+}
+html[data-theme="light"] {
+  color-scheme: light;
 }
 
 body {
@@ -68,8 +108,8 @@ body {
   /* fine grid every 20px, a registration cross (+) every 200px instead of a heavy line */
   background-image:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cpath d='M94 100.5h12M100.5 94v12' stroke='%233ddcff' stroke-opacity='.24' fill='none'/%3E%3C/svg%3E"),
-    linear-gradient(to right, rgb(61 220 255 / 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(61 220 255 / 0.05) 1px, transparent 1px);
+    linear-gradient(to right, rgb(var(--glow) / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--glow) / 0.05) 1px, transparent 1px);
   background-size: 200px 200px, 20px 20px, 20px 20px;
   background-position: 0 0, 0 0, 0 0;
   color: var(--color-ink);
@@ -85,9 +125,9 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(60rem 28rem at 12% -8%, rgb(61 220 255 / 0.13), transparent 62%),
+    radial-gradient(60rem 28rem at 12% -8%, rgb(var(--glow) / 0.13), transparent 62%),
     radial-gradient(52rem 26rem at 92% -4%, rgb(99 102 241 / 0.15), transparent 62%),
-    radial-gradient(40rem 22rem at 50% 108%, rgb(61 220 255 / 0.07), transparent 65%);
+    radial-gradient(40rem 22rem at 50% 108%, rgb(var(--glow) / 0.07), transparent 65%);
 }
 
 ::selection {
@@ -165,7 +205,7 @@ input:-webkit-autofill:focus {
     transform: translateY(-1px);
     box-shadow:
       0 0 0 1px var(--color-accent),
-      0 0 26px -2px rgb(61 220 255 / 0.6);
+      0 0 26px -2px rgb(var(--glow) / 0.6);
   }
   .btn-primary:not(:disabled):active {
     transform: none;
@@ -278,7 +318,7 @@ input:-webkit-autofill:focus {
   border-radius: inherit;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), rgb(61 220 255 / 0.17), transparent 62%);
+  background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 50%), rgb(var(--glow) / 0.17), transparent 62%);
   transition: opacity 0.3s;
 }
 .tilt[data-tilting]::after {
@@ -396,11 +436,11 @@ input:checked + .tick-box .tick-path {
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(100deg, transparent 20%, rgb(61 220 255 / 0.1) 50%, transparent 80%);
+  background: linear-gradient(100deg, transparent 20%, rgb(var(--glow) / 0.1) 50%, transparent 80%);
   animation: sheen-sweep 2.1s cubic-bezier(0.45, 0, 0.25, 1) infinite;
 }
 .skeleton::after {
-  background: linear-gradient(100deg, transparent 30%, rgb(160 190 255 / 0.07) 50%, transparent 70%);
+  background: linear-gradient(100deg, transparent 30%, rgb(var(--sheen) / 0.07) 50%, transparent 70%);
   animation-duration: 3.1s;
   animation-delay: -0.9s;
 }
@@ -410,7 +450,7 @@ input:checked + .tick-box .tick-path {
 
 /* accent word in a headline: a bright band sweeping across the text */
 .shimmer-text {
-  background: linear-gradient(110deg, var(--color-accent) 35%, #ffffff 50%, var(--color-accent) 65%);
+  background: linear-gradient(110deg, var(--color-accent) 35%, var(--color-shimmer) 50%, var(--color-accent) 65%);
   background-size: 250% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -501,7 +541,7 @@ input:checked + .tick-box .tick-path {
 .legal a {
   color: var(--color-accent);
   text-decoration: underline;
-  text-decoration-color: rgb(61 220 255 / 0.4);
+  text-decoration-color: rgb(var(--glow) / 0.4);
   text-underline-offset: 4px;
 }
 .legal a:hover {
@@ -535,7 +575,7 @@ input:checked + .tick-box .tick-path {
   letter-spacing: 0.08em;
   color: var(--color-muted);
   padding: 0.6rem 0.75rem;
-  background: rgb(6 15 28 / 0.6);
+  background: color-mix(in srgb, var(--color-paper-deep) 60%, transparent);
   border-bottom: 1px solid var(--color-rule);
 }
 .legal td {

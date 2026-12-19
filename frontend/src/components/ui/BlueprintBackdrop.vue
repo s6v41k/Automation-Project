@@ -35,7 +35,7 @@ const ZONES_Y = ["A", "B", "C", "D", "E"];
 .frame {
   position: fixed;
   inset: 10px;
-  border: 1px solid rgb(61 220 255 / 0.16);
+  border: 1px solid rgb(var(--glow) / 0.16);
   border-radius: 4px;
 }
 
@@ -45,7 +45,7 @@ const ZONES_Y = ["A", "B", "C", "D", "E"];
   display: flex;
   justify-content: space-around;
   font-size: 9px;
-  color: rgb(61 220 255 / 0.4);
+  color: rgb(var(--glow) / 0.4);
 }
 
 .zones-x {
