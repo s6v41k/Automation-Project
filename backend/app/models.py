@@ -13,6 +13,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -70,6 +71,8 @@ class User(Base):
     # Renewal-reminder emails (sent by the n8n workflow). Opt-out via account
     # settings or the unsubscribe link in the email itself.
     email_reminders: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # "A new course is out" emails: opt-in (marketing), so off until the customer ticks it.
+    email_new_courses: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false())
     # Staff may open the ops dashboard with their own login. Granted from the
     # command line only (python -m app.staff grant <email>), never through the site.
     is_staff: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -197,6 +200,8 @@ class Course(Base):
         Enum(CourseStatus), nullable=False, default=CourseStatus.draft
     )
     price: Mapped[float | None] = mapped_column(Numeric(8, 2), nullable=True)
+    # When subscribers were emailed about this course (app/announce.py); NULL = not yet.
+    announced_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class Lesson(Base):

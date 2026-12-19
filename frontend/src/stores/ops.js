@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { apiFetch, apiUrl } from "../api/client";
+import { apiDownload, apiFetch, apiUrl } from "../api/client";
 import { useAuthStore } from "./auth";
 
 // The back office is for signed-in staff: every call carries the person's own
@@ -131,6 +131,14 @@ export const useOpsStore = defineStore("ops", {
     // dryRun: who would be emailed, without sending anything
     async runContinueReminders(dryRun) {
       return this._send("POST", `/internal/reminders/continue?dry_run=${dryRun}`);
+    },
+
+    // --- accounting export --------------------------------------------------
+
+    async downloadInvoicesCsv(month) {
+      const file = await apiDownload(`/internal/exports/invoices.csv?month=${month}`, { token: useAuthStore().token });
+      this.changes++; // the download is written to the audit log
+      return file;
     },
 
     // --- reviews -----------------------------------------------------------

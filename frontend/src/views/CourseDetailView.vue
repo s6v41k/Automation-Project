@@ -8,6 +8,7 @@ import PopNumber from "../components/ui/PopNumber.vue";
 import StarRating from "../components/ui/StarRating.vue";
 import CourseReviews from "../components/CourseReviews.vue";
 import FavoriteButton from "../components/FavoriteButton.vue";
+import CourseCard from "../components/CourseCard.vue";
 import Icon from "../components/ui/Icon.vue";
 
 const props = defineProps({
@@ -17,6 +18,7 @@ const props = defineProps({
 const auth = useAuthStore();
 const course = ref(null);
 const lessons = ref([]);
+const related = ref([]);
 const started = ref(false); // has saved progress here: "Continue" instead of "Start"
 const loading = ref(true);
 const error = ref(null);
@@ -40,6 +42,7 @@ onMounted(async () => {
   try {
     const [c, list] = await Promise.all([apiFetch(`/courses/${props.id}`), apiFetch(`/courses/${props.id}/lessons`)]);
     course.value = c;
+    apiFetch(`/courses/${props.id}/related`).then((list) => (related.value = list)).catch(() => {});
     // the number we just fetched doesn't include this visit yet
     if (countView()) course.value.view_count += 1;
     lessons.value = list;
@@ -161,6 +164,16 @@ onMounted(async () => {
       <div id="reviews" class="rise mt-10 scroll-mt-24" style="--i: 5">
         <CourseReviews :course-id="props.id" @changed="refreshRating" />
       </div>
+
+      <section v-if="related.length" class="mt-14" aria-labelledby="related-heading">
+        <p class="eyebrow">// Next up</p>
+        <h2 id="related-heading" class="font-display mt-1 text-2xl font-bold text-ink">You might also like</h2>
+        <ul class="mt-5 grid grid-cols-1 gap-x-6 gap-y-7 sm:grid-cols-2">
+          <li v-for="(c, i) in related" :key="c.id" class="rise" :style="{ '--i': i }">
+            <CourseCard :course="c" />
+          </li>
+        </ul>
+      </section>
     </div>
   </div>
 </template>

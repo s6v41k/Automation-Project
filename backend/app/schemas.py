@@ -107,7 +107,9 @@ class UnsubscribeRequest(BaseModel):
 
 
 class PreferencesRequest(BaseModel):
-    email_reminders: bool
+    # send only what you want to change
+    email_reminders: bool | None = None
+    email_new_courses: bool | None = None
 
 
 class DeleteAccountRequest(BaseModel):
@@ -194,6 +196,7 @@ class MeOut(BaseModel):
     end_date: date | None
     active: bool
     email_reminders: bool
+    email_new_courses: bool = False
     is_staff: bool
     staff_role: str | None = None  # "admin" or "support"; None for customers
 

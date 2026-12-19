@@ -81,11 +81,12 @@ export const useAuthStore = defineStore("auth", {
       this._setToken(access_token);
     },
 
-    async setReminderEmails(enabled) {
+    // Send only the switches that changed, e.g. { email_new_courses: true }.
+    async setPreferences(changes) {
       this.user = await apiFetch("/me/preferences", {
         method: "PATCH",
         token: this.token,
-        body: { email_reminders: enabled },
+        body: changes,
       });
     },
 

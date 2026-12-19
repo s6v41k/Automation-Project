@@ -178,6 +178,22 @@ def send_refund_email(
     )
 
 
+def send_new_course_email(
+    to: str, title: str, level: str, minutes: int, link: str, unsubscribe_url: str
+) -> None:
+    hours, rest = divmod(minutes, 60)
+    length = f"{hours}h {rest:02d}m" if hours else f"{rest} min"
+    send_email(
+        to,
+        f"New on LoopCasts: {title}",
+        f"A new {level} course just went live: {title} ({length}).\n\n"
+        f"Have a look: {link}\n\n"
+        "It's included in every plan.\n\n"
+        "-- \nYou get this because you asked for new-course emails. Stop them with one click:\n"
+        f"{unsubscribe_url}\n",
+    )
+
+
 def send_team_invite_email(to: str, owner_email: str, link: str, days_valid: int) -> None:
     send_email(
         to,

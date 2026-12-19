@@ -129,3 +129,4 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
     the same unless payment was matched late. A refund takes the paid days back immediately. Review reports are kept
     until staff handle them or the reporter's account is deleted (Privacy §2).
 18. **Uploaded videos** are stored unencrypted on the API's disk or volume and are not in the database backups.
+19. **New-course emails** are opt-in (consent, `users.email_new_courses`, default off) and separate from the reminder switch; the unsubscribe link switches off both. Privacy §2 and §6 mention them.

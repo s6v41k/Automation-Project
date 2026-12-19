@@ -170,6 +170,16 @@ endpoints — they don't duplicate any business logic.
   can sort the catalogue by "Most viewed"; staff see 7-day and total views per course. Saved courses are in the
   data export and erased with the account. API: `GET /me/favorites`, `PUT/DELETE /courses/{id}/favorite`,
   `POST /courses/{id}/view`.
+- **Accounting export**: admins download a CSV for a month (`GET /internal/exports/invoices.csv?month=YYYY-MM`,
+  dashboard "Accounting"): one row per invoice dated in that month plus negative credit-note rows for refunds
+  made in it (net, VAT, total, customer, VAT number, country, status, how it was paid). Cells that would run as
+  spreadsheet formulas are neutralised, the file opens in Excel (BOM), and every download is audited.
+- **Related courses**: a course page ends with up to three similar live courses (same level, shared title
+  words, and what other customers saved together with it). `GET /courses/{id}/related`.
+- **New-course emails**: opt-in (off by default) switch on the account page. The first time staff publish a
+  course, everyone with the switch on and a verified email gets one email with the course link and a
+  one-click unsubscribe (which now stops both reminder and new-course emails). A course is announced once,
+  however often it is republished; a mail-server failure never blocks publishing.
 - **Certificate and "carry on" emails**: claiming a certificate emails it (PDF attached) once, and
   `POST /internal/reminders/continue` (staff login or the internal key; `?dry_run=true` previews) emails
   customers with a live plan who left a course unfinished for 7+ days (and under 60), with a link to the next

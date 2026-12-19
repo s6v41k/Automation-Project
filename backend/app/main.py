@@ -16,6 +16,7 @@ from app.routers import (
     auth,
     catalog_admin,
     certificates,
+    exports_admin,
     favorites,
     internal,
     learn,
@@ -24,6 +25,7 @@ from app.routers import (
     payments,
     promos_admin,
     refunds_admin,
+    related,
     reviews,
     reviews_admin,
     support,
@@ -64,9 +66,11 @@ app.include_router(catalog_admin.router)
 app.include_router(team.router)
 app.include_router(reviews.router)
 app.include_router(favorites.router)
+app.include_router(related.router)
 app.include_router(reviews_admin.router)
 app.include_router(nudges_admin.router)
 app.include_router(refunds_admin.router)
+app.include_router(exports_admin.router)
 app.include_router(users_admin.router)
 app.include_router(promos_admin.router)
 app.include_router(support.router)

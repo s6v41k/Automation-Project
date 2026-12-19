@@ -10,12 +10,23 @@ import secrets
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    UploadFile,
+    status,
+)
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app import audit
+from app.announce import announce_course
 from app.config import MAX_VIDEO_MB, VIDEO_DIR
 from app.database import get_db
 from app.deps import admin_actor, staff_actor
@@ -91,6 +102,7 @@ class CourseAdminOut(BaseModel):
     lesson_count: int
     views_total: int = 0
     views_7d: int = 0
+    announcing: bool = False  # the first publication: subscribers are being emailed
 
 
 class LessonIn(BaseModel):
@@ -223,7 +235,11 @@ def create_course(payload: CourseIn, db: Session = Depends(get_db), actor: str =
 
 @router.patch("/courses/{course_id}", response_model=CourseAdminOut)
 def update_course(
-    course_id: int, payload: CoursePatch, db: Session = Depends(get_db), actor: str = Depends(admin_actor)
+    course_id: int,
+    payload: CoursePatch,
+    background: BackgroundTasks,
+    db: Session = Depends(get_db),
+    actor: str = Depends(admin_actor),
 ):
     course = _course_or_404(db, course_id)
     data = payload.model_dump(exclude_unset=True)
@@ -239,9 +255,14 @@ def update_course(
     for field, value in data.items():
         setattr(course, field, value)
     audit.record(db, actor, "course.update", f"course:{course.id}", _changes(data))
+    announce = data.get("status") == CourseStatus.live and course.announced_at is None
     db.commit()
     db.refresh(course)
-    return _out(db, course)
+    if announce:
+        background.add_task(announce_course, course.id)
+    out = _out(db, course)
+    out.announcing = announce
+    return out
 
 
 @router.get("/courses/{course_id}/lessons", response_model=list[LessonAdminOut])
