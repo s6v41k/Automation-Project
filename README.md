@@ -296,6 +296,9 @@ manually or by an alert.
 
 ## Compliance and launch readiness
 
+*Accessibility:* the main pages (home, course, login, register, help, terms, privacy, account, lesson player and the ops dashboard) were checked with axe-core at desktop and phone width (WCAG 2.0 to 2.2 A/AA and best practices) and have no violations. This is automated checking only: it can't judge things like reading order or whether alt text makes sense, so a manual pass with a screen reader is still worth doing before launch.
+
+
 The app ships with the pages and mechanics a real launch needs: Terms,
 Privacy, Cookie and Refund policies, a Data Processing Agreement for team
 licences, a subprocessor list, consent tick-boxes, data export/deletion,

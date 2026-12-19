@@ -140,7 +140,7 @@ const match = (paymentId, invoice) =>
             <span class="ml-1 font-mono text-sm font-normal text-muted">({{ ops.expiring.length }})</span>
           </h2>
           <p class="mt-1 text-sm text-ink-soft">Within 30 days — n8n already emails these daily.</p>
-          <div class="table-wrap mt-4">
+          <div tabindex="0" class="table-wrap mt-4">
             <table>
               <thead>
                 <tr>
@@ -173,7 +173,7 @@ const match = (paymentId, invoice) =>
           <p class="mt-1 text-sm text-ink-soft">
             Past the grace period — n8n deactivates these daily. Deactivate manually if needed.
           </p>
-          <div class="table-wrap mt-4">
+          <div tabindex="0" class="table-wrap mt-4">
             <table>
               <thead>
                 <tr>
@@ -218,7 +218,7 @@ const match = (paymentId, invoice) =>
           <p class="mt-1 text-sm text-ink-soft">
             n8n tries to auto-match these with AI; anything it isn't confident about ends up here too.
           </p>
-          <div class="table-wrap mt-4">
+          <div tabindex="0" class="table-wrap mt-4">
             <table>
               <thead>
                 <tr>

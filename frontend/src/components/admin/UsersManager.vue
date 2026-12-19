@@ -149,7 +149,7 @@ const toggle = (user) =>
 
     <p v-if="error" role="alert" class="notice notice-bad mt-4">{{ error }}</p>
 
-    <div class="table-wrap mt-4 transition-opacity duration-200" :class="refreshing && !first && 'opacity-60'" :aria-busy="refreshing">
+    <div tabindex="0" class="table-wrap mt-4 transition-opacity duration-200" :class="refreshing && !first && 'opacity-60'" :aria-busy="refreshing">
       <table>
         <thead>
           <tr>

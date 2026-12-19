@@ -109,7 +109,7 @@ const lessonAction = (fn) => async (...args) => {
       <button type="submit" class="btn btn-primary" :disabled="busy"><SwapText :text="busy ? 'Creating…' : 'Create draft'" /></button>
     </form>
 
-    <div class="table-wrap mt-4">
+    <div tabindex="0" class="table-wrap mt-4">
       <table>
         <thead>
           <tr>

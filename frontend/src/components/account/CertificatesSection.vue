@@ -43,7 +43,7 @@ const date = (iso) => new Date(iso).toISOString().slice(0, 10);
         <button
           type="button"
           class="btn btn-ghost btn-sm"
-          :aria-label="`Download certificate for ${item.course_title}`"
+          :aria-label="`Download certificate PDF for ${item.course_title}`"
           @click="download(item)"
         >
           <Icon name="download" class="h-3.5 w-3.5" /> PDF
@@ -51,7 +51,7 @@ const date = (iso) => new Date(iso).toISOString().slice(0, 10);
         <button
           type="button"
           class="btn btn-ghost btn-sm"
-          :aria-label="`Copy verification link for ${item.course_title}`"
+          :aria-label="`Copy link to verify the certificate for ${item.course_title}`"
           @click="copyVerificationLink(item.url)"
         >
           <Icon name="copy" class="h-3.5 w-3.5" /> Link

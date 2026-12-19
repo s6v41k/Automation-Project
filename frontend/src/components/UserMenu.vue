@@ -61,6 +61,7 @@ watch(() => route.fullPath, () => close());
       >
         {{ initial }}
       </span>
+      <span class="sr-only sm:hidden">Account menu</span>
       <span class="hidden max-w-[9rem] truncate sm:inline">{{ auth.user?.email ?? "Account" }}</span>
       <Icon name="chevron" :class="['h-4 w-4 transition-transform duration-300', open && 'rotate-180']" />
     </button>

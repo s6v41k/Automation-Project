@@ -4,7 +4,7 @@ import { prefersReducedMotion } from "../../composables/motion";
 
 // A number that counts up to its value with a small pop when it lands. Used for
 // stats, never for money. Screen readers get the final value straight away
-// (aria-label on the wrapper); the counting is visual only.
+// (a visually hidden copy of it); the counting is visual only.
 const props = defineProps({
   value: { type: Number, required: true },
   duration: { type: Number, default: 900 },
@@ -41,10 +41,8 @@ watch(() => props.value, run);
 </script>
 
 <template>
-  <span
-    :aria-label="String(value)"
-    :class="['inline-block tabular-nums transition-transform duration-300', popped ? 'scale-100' : 'scale-95']"
-  >
+  <span :class="['inline-block tabular-nums transition-transform duration-300', popped ? 'scale-100' : 'scale-95']">
+    <span class="sr-only">{{ value }}</span>
     <span aria-hidden="true">{{ shown }}</span>
   </span>
 </template>

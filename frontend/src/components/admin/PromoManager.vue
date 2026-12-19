@@ -100,7 +100,7 @@ function state(promo) {
       </form>
     </Transition>
 
-    <div class="table-wrap mt-4">
+    <div tabindex="0" class="table-wrap mt-4">
       <table>
         <thead>
           <tr>

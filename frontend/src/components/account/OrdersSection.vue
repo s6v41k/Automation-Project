@@ -80,7 +80,7 @@ async function cancel(order) {
     <h2 id="orders-heading" class="font-display mt-2 text-2xl font-bold tracking-tight text-ink">Purchase history</h2>
     <p v-if="error" role="alert" class="msg-error mt-2">{{ error }}</p>
 
-    <div class="table-wrap mt-5">
+    <div tabindex="0" class="table-wrap mt-5">
       <table>
         <caption class="sr-only">
           Your orders

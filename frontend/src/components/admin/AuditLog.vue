@@ -44,7 +44,7 @@ watch(() => ops.changes, () => load());
 
     <p v-if="error" role="alert" class="notice notice-bad mt-4">{{ error }}</p>
 
-    <div class="table-wrap mt-4">
+    <div tabindex="0" class="table-wrap mt-4">
       <table>
         <thead>
           <tr>
