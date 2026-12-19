@@ -99,6 +99,30 @@ class Review(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive)
 
 
+class Favorite(Base):
+    """A course a customer saved for later. Personal data: in the export, erased with the account."""
+
+    __tablename__ = "favorites"
+    __table_args__ = (UniqueConstraint("user_id", "course_id", name="uq_favorite_user_course"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive)
+
+
+class CourseView(Base):
+    """How many times a course page was opened on a day. Only a count: no who, no IP, no cookie."""
+
+    __tablename__ = "course_views"
+    __table_args__ = (UniqueConstraint("course_id", "day", name="uq_view_course_day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"), nullable=False, index=True)
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    views: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
 class ReviewReport(Base):
     """A customer flagging someone else's review for staff to look at. One per reporter per review."""
 

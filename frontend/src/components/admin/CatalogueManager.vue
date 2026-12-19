@@ -117,6 +117,7 @@ const lessonAction = (fn) => async (...args) => {
             <th scope="col">Status</th>
             <th scope="col">Price</th>
             <th scope="col">Lessons</th>
+            <th scope="col">Views <span class="font-normal normal-case text-muted">(7 days · all)</span></th>
             <th scope="col"><span class="sr-only">Actions</span></th>
           </tr>
         </thead>
@@ -132,6 +133,7 @@ const lessonAction = (fn) => async (...args) => {
               <td class="whitespace-nowrap font-mono text-xs">
                 {{ c.lesson_count }} · {{ formatDuration(c.total_duration) }}
               </td>
+              <td class="whitespace-nowrap font-mono text-xs">{{ c.views_7d }} · {{ c.views_total }}</td>
               <td class="whitespace-nowrap text-right">
                 <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="expandedId === c.id" @click="toggleLessons(c)">
                   {{ expandedId === c.id ? "Hide lessons" : "Lessons" }}
@@ -159,7 +161,7 @@ const lessonAction = (fn) => async (...args) => {
               </td>
             </tr>
             <tr v-if="expandedId === c.id">
-              <td colspan="5" class="!bg-paper-deep/50">
+              <td colspan="6" class="!bg-paper-deep/50">
                 <div v-if="!ops.lessonsByCourse[c.id]" class="skeleton h-10 w-full" />
                 <div v-else class="space-y-3">
                   <p v-if="ops.lessonsByCourse[c.id].length === 0" class="text-muted">No lessons yet.</p>
@@ -184,7 +186,7 @@ const lessonAction = (fn) => async (...args) => {
             </tr>
           </template>
           <tr v-if="ops.courses.length === 0">
-            <td class="py-6 text-center text-muted" colspan="5">No courses yet.</td>
+            <td class="py-6 text-center text-muted" colspan="6">No courses yet.</td>
           </tr>
         </tbody>
       </table>

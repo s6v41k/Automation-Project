@@ -120,6 +120,23 @@ import { COMPANY } from "../../config/company";
         </tr>
         <tr>
           <td>
+            <strong>Saved courses:</strong> the courses you tapped the heart on
+          </td>
+          <td>To show them back to you in the catalogue</td>
+          <td>Contract</td>
+          <td>Until you remove them or delete your account</td>
+        </tr>
+        <tr>
+          <td>
+            <strong>Course page views:</strong> only a number per course per day. No IP address, cookie or account
+            is attached to it
+          </td>
+          <td>To show how many people looked at a course and which courses are popular</td>
+          <td>Legitimate interest (it is not personal data once counted)</td>
+          <td>Kept as long as the course exists</td>
+        </tr>
+        <tr>
+          <td>
             <strong>Course reviews:</strong> the rating and text you write, and the name you choose to show
             next to it (never your email address)
           </td>

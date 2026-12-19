@@ -20,6 +20,7 @@ from app.config import MAX_VIDEO_MB, VIDEO_DIR
 from app.database import get_db
 from app.deps import staff_actor
 from app.models import Course, CourseStatus, Lesson, LessonProgress
+from app.views import recent_views, view_totals
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/internal", dependencies=[Depends(staff_actor)])
@@ -88,6 +89,8 @@ class CourseAdminOut(BaseModel):
     num_videos: int | None
     total_duration: int | None
     lesson_count: int
+    views_total: int = 0
+    views_7d: int = 0
 
 
 class LessonIn(BaseModel):
@@ -194,6 +197,8 @@ def _out(db: Session, course: Course) -> CourseAdminOut:
         num_videos=course.num_videos,
         total_duration=course.total_duration,
         lesson_count=count,
+        views_total=view_totals(db, [course.id]).get(course.id, 0),
+        views_7d=recent_views(db, [course.id]).get(course.id, 0),
     )
 
 

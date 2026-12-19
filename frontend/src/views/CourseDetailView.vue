@@ -7,6 +7,7 @@ import { useAuthStore } from "../stores/auth";
 import PopNumber from "../components/ui/PopNumber.vue";
 import StarRating from "../components/ui/StarRating.vue";
 import CourseReviews from "../components/CourseReviews.vue";
+import FavoriteButton from "../components/FavoriteButton.vue";
 import Icon from "../components/ui/Icon.vue";
 
 const props = defineProps({
@@ -26,10 +27,21 @@ async function refreshRating() {
   if (fresh) course.value = { ...course.value, rating_average: fresh.rating_average, rating_count: fresh.rating_count };
 }
 
+// One counted view per visit (per browser tab session), however often the page is reopened.
+function countView() {
+  const key = `loopcasts_viewed_${props.id}`;
+  if (sessionStorage.getItem(key)) return false;
+  sessionStorage.setItem(key, "1");
+  apiFetch(`/courses/${props.id}/view`, { method: "POST" }).catch(() => {});
+  return true;
+}
+
 onMounted(async () => {
   try {
     const [c, list] = await Promise.all([apiFetch(`/courses/${props.id}`), apiFetch(`/courses/${props.id}/lessons`)]);
     course.value = c;
+    // the number we just fetched doesn't include this visit yet
+    if (countView()) course.value.view_count += 1;
     lessons.value = list;
     if (auth.isAuthenticated && !auth.user) {
       await auth.fetchMe().catch(() => {});
@@ -62,7 +74,10 @@ onMounted(async () => {
     <p v-else-if="error" role="alert" class="notice notice-bad mt-8">{{ error }}</p>
 
     <div v-else-if="course" class="mt-8">
-      <span class="badge badge-accent rise">{{ course.level }}</span>
+      <div class="rise flex items-center justify-between gap-3">
+        <span class="badge badge-accent">{{ course.level }}</span>
+        <FavoriteButton :course-id="course.id" :title="course.title" label />
+      </div>
 
       <h1 class="font-display rise mt-4 text-4xl font-bold leading-tight tracking-tight text-ink" style="--i: 1">
         {{ course.title }}
@@ -73,7 +88,7 @@ onMounted(async () => {
       </a>
 
       <!-- a spec sheet -->
-      <dl class="card ticks rise mt-9 grid grid-cols-3 divide-x divide-rule" style="--i: 2">
+      <dl class="card ticks rise mt-9 grid grid-cols-2 divide-x divide-rule sm:grid-cols-4" style="--i: 2">
         <div class="p-5">
           <dt class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Videos</dt>
           <dd class="font-display mt-1 text-3xl font-bold text-ink">
@@ -84,6 +99,10 @@ onMounted(async () => {
         <div class="p-5">
           <dt class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Duration</dt>
           <dd class="font-display mt-1 text-3xl font-bold text-ink">{{ formatDuration(course.total_duration) }}</dd>
+        </div>
+        <div class="p-5">
+          <dt class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Views</dt>
+          <dd class="font-display mt-1 text-3xl font-bold text-ink"><PopNumber :value="course.view_count" /></dd>
         </div>
         <div class="p-5">
           <dt class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Access</dt>

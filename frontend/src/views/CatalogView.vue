@@ -9,9 +9,12 @@ import ProcessFlow from "../components/home/ProcessFlow.vue";
 import RevealText from "../components/ui/RevealText.vue";
 import PopNumber from "../components/ui/PopNumber.vue";
 import Icon from "../components/ui/Icon.vue";
+import { useFavoritesStore } from "../stores/favorites";
 
 const route = useRoute();
 const auth = useAuthStore();
+const favorites = useFavoritesStore();
+const savedOnly = ref(false);
 
 const courses = ref([]);
 const loading = ref(true);
@@ -23,6 +26,7 @@ const sort = ref("default");
 const dissolving = ref(false);
 
 onMounted(async () => {
+  favorites.load();
   try {
     courses.value = await apiFetch("/courses");
   } catch (err) {
@@ -37,6 +41,7 @@ const levels = computed(() => ["all", ...new Set(courses.value.map((c) => c.leve
 const SORTS = [
   { value: "default", label: "Featured" },
   { value: "rating", label: "Top rated" },
+  { value: "views", label: "Most viewed" },
   { value: "shortest", label: "Shortest first" },
   { value: "longest", label: "Longest first" },
   { value: "title", label: "A to Z" },
@@ -45,12 +50,16 @@ const SORTS = [
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase();
   const list = courses.value.filter(
-    (c) => (level.value === "all" || c.level === level.value) && (!q || c.title.toLowerCase().includes(q))
+    (c) =>
+      (level.value === "all" || c.level === level.value) &&
+      (!q || c.title.toLowerCase().includes(q)) &&
+      (!savedOnly.value || favorites.has(c.id))
   );
   const minutes = (c) => c.total_duration ?? 0;
   const by = {
     // courses nobody has rated yet go last; ties go to the one with more ratings
     rating: (a, b) => (b.rating_average ?? -1) - (a.rating_average ?? -1) || b.rating_count - a.rating_count,
+    views: (a, b) => b.view_count - a.view_count,
     shortest: (a, b) => minutes(a) - minutes(b),
     longest: (a, b) => minutes(b) - minutes(a),
     title: (a, b) => a.title.localeCompare(b.title),
@@ -79,6 +88,7 @@ function resetFilters() {
   query.value = "";
   level.value = "all";
   sort.value = "default";
+  savedOnly.value = false;
 }
 </script>
 
@@ -185,6 +195,18 @@ function resetFilters() {
           >
             {{ l === "all" ? "All levels" : l }}
           </button>
+          <button
+            v-if="auth.isAuthenticated"
+            type="button"
+            :aria-pressed="savedOnly"
+            :class="[
+              'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-xs font-medium uppercase tracking-wider transition',
+              savedOnly ? 'border-danger bg-danger/10 text-danger' : 'border-rule-strong text-ink-soft hover:border-danger/70 hover:text-ink',
+            ]"
+            @click="savedOnly = !savedOnly"
+          >
+            Saved ({{ favorites.ids.length }})
+          </button>
         </div>
 
         <div class="sm:ml-auto">
@@ -202,7 +224,9 @@ function resetFilters() {
       <p v-else-if="error" role="alert" class="notice notice-bad mt-8">{{ error }}</p>
       <div v-else-if="filtered.length === 0" class="card mt-8 p-10 text-center">
         <p class="font-display text-lg font-semibold text-ink">No courses match that.</p>
-        <p class="mt-1 text-sm text-ink-soft">Try a different word, or another level.</p>
+        <p class="mt-1 text-sm text-ink-soft">
+          {{ savedOnly && !favorites.ids.length ? "You haven't saved any courses yet: tap the heart on a card." : "Try a different word, or another level." }}
+        </p>
         <button type="button" class="btn btn-ghost mt-5" @click="resetFilters">Reset filters</button>
       </div>
       <ul v-else class="mt-8 grid grid-cols-1 gap-x-7 gap-y-8 pb-4 sm:grid-cols-2 lg:grid-cols-3">

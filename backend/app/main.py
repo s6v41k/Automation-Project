@@ -16,6 +16,7 @@ from app.routers import (
     auth,
     catalog_admin,
     certificates,
+    favorites,
     internal,
     learn,
     nudges_admin,
@@ -30,6 +31,7 @@ from app.routers import (
     users_admin,
 )
 from app.schemas import CourseOut, MeOut
+from app.views import view_totals
 
 
 @asynccontextmanager
@@ -61,6 +63,7 @@ app.include_router(certificates.router)
 app.include_router(catalog_admin.router)
 app.include_router(team.router)
 app.include_router(reviews.router)
+app.include_router(favorites.router)
 app.include_router(reviews_admin.router)
 app.include_router(nudges_admin.router)
 app.include_router(refunds_admin.router)
@@ -75,8 +78,9 @@ def health():
     return {"status": "ok"}
 
 
-def _with_rating(course: Course, stats: dict) -> CourseOut:
+def _with_rating(course: Course, stats: dict, views: dict | None = None) -> CourseOut:
     out = CourseOut.model_validate(course)
+    out.view_count = (views or {}).get(course.id, 0)
     out.rating_average, out.rating_count = stats.get(course.id, (None, 0))
     return out
 
@@ -85,7 +89,8 @@ def _with_rating(course: Course, stats: dict) -> CourseOut:
 def list_courses(db: Session = Depends(get_db)):
     courses = db.query(Course).filter(Course.status == CourseStatus.live).all()
     stats = rating_stats(db, [c.id for c in courses])
-    return [_with_rating(c, stats) for c in courses]
+    views = view_totals(db, [c.id for c in courses])
+    return [_with_rating(c, stats, views) for c in courses]
 
 
 @app.get("/courses/{course_id}", response_model=CourseOut)
@@ -93,7 +98,7 @@ def get_course(course_id: int, db: Session = Depends(get_db)):
     course = db.query(Course).filter(Course.id == course_id, Course.status == CourseStatus.live).first()
     if not course:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found")
-    return _with_rating(course, rating_stats(db, [course.id]))
+    return _with_rating(course, rating_stats(db, [course.id]), view_totals(db, [course.id]))
 
 
 @app.get("/me", response_model=MeOut)

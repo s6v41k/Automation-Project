@@ -163,6 +163,13 @@ endpoints — they don't duplicate any business logic.
   the owner's account drops the invitations and unlinks the colleagues (they keep access until their end date).
   Nothing here invoices anyone: it only decides who may watch. API: `GET /team`, `POST/DELETE /team/invites`,
   `DELETE /team/members/{id}`, `POST /team/leave`, `GET /team/invites/{token}`, `POST /team/join`.
+- **Saved courses and view counts**: a heart on every course card and course page saves it (signed-in
+  customers; signed out, it sends you to log in and back); the catalogue has a "Saved (n)" filter. Each course
+  page counts visits once per browser session: a per-course, per-day number with no IP, cookie or account
+  (a flood from one address stops counting, `RATE_LIMIT_VIEWS`). Visitors see the total on the course page and
+  can sort the catalogue by "Most viewed"; staff see 7-day and total views per course. Saved courses are in the
+  data export and erased with the account. API: `GET /me/favorites`, `PUT/DELETE /courses/{id}/favorite`,
+  `POST /courses/{id}/view`.
 - **Certificate and "carry on" emails**: claiming a certificate emails it (PDF attached) once, and
   `POST /internal/reminders/continue` (staff login or the internal key; `?dry_run=true` previews) emails
   customers with a live plan who left a course unfinished for 7+ days (and under 60), with a link to the next

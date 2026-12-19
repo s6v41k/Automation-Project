@@ -182,6 +182,7 @@ class CourseOut(BaseModel):
     # From customers' reviews; None until the first one.
     rating_average: float | None = None
     rating_count: int = 0
+    view_count: int = 0
 
 
 class MeOut(BaseModel):

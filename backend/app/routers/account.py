@@ -11,6 +11,7 @@ from app.models import (
     AuthToken,
     Certificate,
     Course,
+    Favorite,
     Lesson,
     LessonProgress,
     Order,
@@ -114,6 +115,10 @@ def export_my_data(response: Response, user: User = Depends(get_current_user), d
             for c, course in certificates
         ],
         "team": _team_export(db, user),
+        "saved_courses": [
+            {"course_id": f.course_id, "saved_at": f.created_at.isoformat() + "Z"}
+            for f in db.query(Favorite).filter(Favorite.user_id == user.id).order_by(Favorite.id)
+        ],
         "reviews": [
             {
                 "course_id": r.course_id,
@@ -192,6 +197,7 @@ def delete_my_account(
     db.query(AuthToken).filter(AuthToken.user_id == user.id).delete()
     db.query(LessonProgress).filter(LessonProgress.user_id == user.id).delete()
     db.query(Certificate).filter(Certificate.user_id == user.id).delete()
+    db.query(Favorite).filter(Favorite.user_id == user.id).delete()
     # reports they made, and reports about their own reviews, go with them
     db.query(ReviewReport).filter(ReviewReport.user_id == user.id).delete()
     own = db.query(Review.id).filter(Review.user_id == user.id)
