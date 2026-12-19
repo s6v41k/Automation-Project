@@ -33,7 +33,7 @@ watch(() => ops.changes, () => load());
 
 <template>
   <section aria-labelledby="audit-heading">
-    <p class="eyebrow">// 07 Audit log</p>
+    <p class="eyebrow">// 08 Audit log</p>
     <h2 id="audit-heading" class="font-display mt-2 text-2xl font-bold text-ink">
       Audit log
       <span class="ml-1 font-mono text-sm font-normal text-muted">({{ ops.audit.total }})</span>

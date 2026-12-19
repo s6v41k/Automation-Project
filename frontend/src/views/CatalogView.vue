@@ -19,6 +19,7 @@ const error = ref(null);
 
 const query = ref("");
 const level = ref("all");
+const sort = ref("default");
 const dissolving = ref(false);
 
 onMounted(async () => {
@@ -33,11 +34,28 @@ onMounted(async () => {
 
 const levels = computed(() => ["all", ...new Set(courses.value.map((c) => c.level))]);
 
+const SORTS = [
+  { value: "default", label: "Featured" },
+  { value: "rating", label: "Top rated" },
+  { value: "shortest", label: "Shortest first" },
+  { value: "longest", label: "Longest first" },
+  { value: "title", label: "A to Z" },
+];
+
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase();
-  return courses.value.filter(
+  const list = courses.value.filter(
     (c) => (level.value === "all" || c.level === level.value) && (!q || c.title.toLowerCase().includes(q))
   );
+  const minutes = (c) => c.total_duration ?? 0;
+  const by = {
+    // courses nobody has rated yet go last; ties go to the one with more ratings
+    rating: (a, b) => (b.rating_average ?? -1) - (a.rating_average ?? -1) || b.rating_count - a.rating_count,
+    shortest: (a, b) => minutes(a) - minutes(b),
+    longest: (a, b) => minutes(b) - minutes(a),
+    title: (a, b) => a.title.localeCompare(b.title),
+  }[sort.value];
+  return by ? [...list].sort(by) : list;
 });
 
 // Real totals from the catalogue, shown as counting numbers in the hero.
@@ -60,6 +78,7 @@ function clearQuery() {
 function resetFilters() {
   query.value = "";
   level.value = "all";
+  sort.value = "default";
 }
 </script>
 
@@ -167,6 +186,13 @@ function resetFilters() {
             {{ l === "all" ? "All levels" : l }}
           </button>
         </div>
+
+        <div class="sm:ml-auto">
+          <label for="course-sort" class="sr-only">Sort courses</label>
+          <select id="course-sort" v-model="sort" class="input py-1.5 text-sm">
+            <option v-for="s in SORTS" :key="s.value" :value="s.value">{{ s.label }}</option>
+          </select>
+        </div>
       </div>
 
       <div v-if="loading" class="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
@@ -180,7 +206,7 @@ function resetFilters() {
         <button type="button" class="btn btn-ghost mt-5" @click="resetFilters">Reset filters</button>
       </div>
       <ul v-else class="mt-8 grid grid-cols-1 gap-x-7 gap-y-8 pb-4 sm:grid-cols-2 lg:grid-cols-3">
-        <li v-for="(course, i) in filtered" :key="course.id" class="rise" :style="{ '--i': Math.min(i, 12) }">
+        <li v-for="(course, i) in filtered" :key="`${course.id}`" class="rise" :style="{ '--i': Math.min(i, 12) }">
           <CourseCard :course="course" />
         </li>
       </ul>

@@ -10,6 +10,7 @@ from app.database import get_db
 from app.deps import get_current_user
 from app.migrate import upgrade_database
 from app.models import Course, CourseStatus, User
+from app.reviews import rating_stats
 from app.routers import (
     account,
     auth,
@@ -20,6 +21,8 @@ from app.routers import (
     orders,
     payments,
     promos_admin,
+    reviews,
+    reviews_admin,
     support,
     team,
     users_admin,
@@ -55,6 +58,8 @@ app.include_router(learn.router)
 app.include_router(certificates.router)
 app.include_router(catalog_admin.router)
 app.include_router(team.router)
+app.include_router(reviews.router)
+app.include_router(reviews_admin.router)
 app.include_router(users_admin.router)
 app.include_router(promos_admin.router)
 app.include_router(support.router)
@@ -66,9 +71,17 @@ def health():
     return {"status": "ok"}
 
 
+def _with_rating(course: Course, stats: dict) -> CourseOut:
+    out = CourseOut.model_validate(course)
+    out.rating_average, out.rating_count = stats.get(course.id, (None, 0))
+    return out
+
+
 @app.get("/courses", response_model=list[CourseOut])
 def list_courses(db: Session = Depends(get_db)):
-    return db.query(Course).filter(Course.status == CourseStatus.live).all()
+    courses = db.query(Course).filter(Course.status == CourseStatus.live).all()
+    stats = rating_stats(db, [c.id for c in courses])
+    return [_with_rating(c, stats) for c in courses]
 
 
 @app.get("/courses/{course_id}", response_model=CourseOut)
@@ -76,7 +89,7 @@ def get_course(course_id: int, db: Session = Depends(get_db)):
     course = db.query(Course).filter(Course.id == course_id, Course.status == CourseStatus.live).first()
     if not course:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Course not found")
-    return course
+    return _with_rating(course, rating_stats(db, [course.id]))
 
 
 @app.get("/me", response_model=MeOut)

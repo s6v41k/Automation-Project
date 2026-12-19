@@ -163,6 +163,13 @@ endpoints — they don't duplicate any business logic.
   the owner's account drops the invitations and unlinks the colleagues (they keep access until their end date).
   Nothing here invoices anyone: it only decides who may watch. API: `GET /team`, `POST/DELETE /team/invites`,
   `DELETE /team/members/{id}`, `POST /team/leave`, `GET /team/invites/{token}`, `POST /team/join`.
+- **Course reviews and sorting**: a customer who has started a course (any saved lesson progress) can give
+  it 1 to 5 stars and a short text under a name they choose (emails are refused: reviews are public). One
+  review per course, editable and removable, kept even if the plan lapses; writes are rate limited. The
+  catalogue shows the average on each card and can be sorted (top rated, shortest, longest, A to Z). Staff
+  see the latest reviews in the dashboard's "Reviews" section and can remove one (audited). Reviews are in
+  the data export and erased with the account. API: `GET /courses/{id}/reviews`, `GET/PUT/DELETE
+  /courses/{id}/review`, `GET /internal/reviews`, `DELETE /internal/reviews/{id}`.
 - **Promo codes**: staff create percentage codes (1 to 90 %, optional use limit and expiry date) in the
   dashboard's "Promo codes" section and can pause them (never delete). Customers type one in the order
   review; `POST /promo/check` (rate limited) shows the new price and `POST /orders` accepts `promo_code`.

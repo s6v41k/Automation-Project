@@ -120,6 +120,15 @@ import { COMPANY } from "../../config/company";
         </tr>
         <tr>
           <td>
+            <strong>Course reviews:</strong> the rating and text you write, and the name you choose to show
+            next to it (never your email address)
+          </td>
+          <td>To show other visitors what customers think of a course</td>
+          <td>Consent (you choose to write one)</td>
+          <td>Until you remove the review or delete your account. Reviews are public while they exist</td>
+        </tr>
+        <tr>
+          <td>
             <strong>Server logs:</strong> IP address, time, the page or API address requested
           </td>
           <td>Security, abuse prevention, fixing faults</td>

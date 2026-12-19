@@ -5,6 +5,8 @@ import { apiFetch, ApiError } from "../api/client";
 import { formatClock, formatDuration } from "../utils/format";
 import { useAuthStore } from "../stores/auth";
 import PopNumber from "../components/ui/PopNumber.vue";
+import StarRating from "../components/ui/StarRating.vue";
+import CourseReviews from "../components/CourseReviews.vue";
 import Icon from "../components/ui/Icon.vue";
 
 const props = defineProps({
@@ -17,6 +19,12 @@ const lessons = ref([]);
 const started = ref(false); // has saved progress here: "Continue" instead of "Start"
 const loading = ref(true);
 const error = ref(null);
+
+// a review was posted, edited or removed: refresh the numbers under the title
+async function refreshRating() {
+  const fresh = await apiFetch(`/courses/${props.id}`).catch(() => null);
+  if (fresh) course.value = { ...course.value, rating_average: fresh.rating_average, rating_count: fresh.rating_count };
+}
 
 onMounted(async () => {
   try {
@@ -59,6 +67,10 @@ onMounted(async () => {
       <h1 class="font-display rise mt-4 text-4xl font-bold leading-tight tracking-tight text-ink" style="--i: 1">
         {{ course.title }}
       </h1>
+      <a v-if="course.rating_count" href="#reviews" class="rise mt-3 inline-flex items-center gap-2 font-mono text-xs text-ink-soft no-underline hover:text-ink" style="--i: 1">
+        <StarRating :model-value="course.rating_average" />
+        {{ course.rating_average }} · {{ course.rating_count }} {{ course.rating_count === 1 ? "review" : "reviews" }}
+      </a>
 
       <!-- a spec sheet -->
       <dl class="card ticks rise mt-9 grid grid-cols-3 divide-x divide-rule" style="--i: 2">
@@ -126,6 +138,10 @@ onMounted(async () => {
           </li>
         </ol>
       </section>
+
+      <div id="reviews" class="rise mt-10 scroll-mt-24" style="--i: 5">
+        <CourseReviews :course-id="props.id" @changed="refreshRating" />
+      </div>
     </div>
   </div>
 </template>

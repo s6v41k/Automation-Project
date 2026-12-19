@@ -79,6 +79,23 @@ class User(Base):
     team_owner_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
+class Review(Base):
+    """A customer's rating of a course, public on the course page. One per customer per course.
+    `author` is the name the customer chose to show, never their email."""
+
+    __tablename__ = "reviews"
+    __table_args__ = (UniqueConstraint("user_id", "course_id", name="uq_review_user_course"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"), nullable=False, index=True)
+    rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    author: Mapped[str] = mapped_column(String(40), nullable=False)
+    text: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive)
+
+
 class TeamInvite(Base):
     """A colleague invited to a team licence who hasn't joined yet. Holds a seat until it
     is accepted, cancelled or expires."""

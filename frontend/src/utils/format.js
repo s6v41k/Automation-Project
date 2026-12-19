@@ -41,3 +41,7 @@ export function parseClock(text) {
 export function formatDateTime(isoUtc) {
   return new Date(`${isoUtc}Z`).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
+
+export function formatDay(isoUtc) {
+  return new Date(`${isoUtc}Z`).toLocaleDateString(undefined, { dateStyle: "medium" });
+}

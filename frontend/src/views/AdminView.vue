@@ -5,6 +5,7 @@ import { useAuthStore } from "../stores/auth";
 import { useOpsStore } from "../stores/ops";
 import { useToastStore } from "../stores/toast";
 import AuditLog from "../components/admin/AuditLog.vue";
+import ReviewModerator from "../components/admin/ReviewModerator.vue";
 import CatalogueManager from "../components/admin/CatalogueManager.vue";
 import PromoManager from "../components/admin/PromoManager.vue";
 import UsersManager from "../components/admin/UsersManager.vue";
@@ -285,6 +286,7 @@ const match = (paymentId, invoice) =>
         <CatalogueManager />
         <UsersManager />
         <PromoManager />
+        <ReviewModerator />
         <AuditLog />
       </div>
     </div>

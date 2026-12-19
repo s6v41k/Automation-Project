@@ -116,3 +116,7 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
    until accepted, cancelled or 14 days (Privacy §2). The DPA (`/dpa`) is what covers the buyer's company as
    a business customer. Colleagues who join accept no separate terms of their own yet: consider making the
    join page show the Terms checkbox if a lawyer says so.
+15. **Course reviews:** a review is published to every visitor under the name the author types (not their email,
+    which the API refuses). It is personal data the author controls: they can edit or remove it, and it is erased
+    with the account and included in the export (Privacy §2). Staff remove abusive ones from the dashboard; the
+    removal is in the audit log. There is no pre-moderation, so a real launch may want a report button.

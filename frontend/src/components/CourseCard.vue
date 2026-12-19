@@ -2,6 +2,7 @@
 import { RouterLink } from "vue-router";
 import Icon from "./ui/Icon.vue";
 import { formatDuration } from "../utils/format";
+import StarRating from "./ui/StarRating.vue";
 
 defineProps({
   course: { type: Object, required: true },
@@ -20,7 +21,14 @@ defineProps({
       :to="{ name: 'course-detail', params: { id: course.id } }"
       class="card ticks flex h-full flex-col p-6 hover:border-accent/60"
     >
-      <span class="badge badge-accent self-start">{{ course.level }}</span>
+      <div class="flex items-center justify-between gap-3">
+        <span class="badge badge-accent">{{ course.level }}</span>
+        <span v-if="course.rating_count" class="inline-flex items-center gap-1.5 font-mono text-xs text-ink-soft">
+          <StarRating :model-value="course.rating_average" />
+          {{ course.rating_average }}
+          <span class="text-muted">({{ course.rating_count }})</span>
+        </span>
+      </div>
 
       <h3 class="font-display mt-4 text-lg font-semibold leading-snug text-ink">
         {{ course.title }}

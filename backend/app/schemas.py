@@ -179,6 +179,9 @@ class CourseOut(BaseModel):
     num_videos: int | None
     total_duration: int | None
     price: float | None
+    # From customers' reviews; None until the first one.
+    rating_average: float | None = None
+    rating_count: int = 0
 
 
 class MeOut(BaseModel):

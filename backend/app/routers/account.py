@@ -14,6 +14,7 @@ from app.models import (
     Lesson,
     LessonProgress,
     Order,
+    Review,
     SupportTicket,
     TeamInvite,
     User,
@@ -112,6 +113,16 @@ def export_my_data(response: Response, user: User = Depends(get_current_user), d
             for c, course in certificates
         ],
         "team": _team_export(db, user),
+        "reviews": [
+            {
+                "course_id": r.course_id,
+                "rating": r.rating,
+                "name_shown": r.author,
+                "text": r.text,
+                "written_at": r.created_at.isoformat() + "Z",
+            }
+            for r in db.query(Review).filter(Review.user_id == user.id).order_by(Review.id)
+        ],
         "support_messages": [
             {
                 "id": t.id,
@@ -180,6 +191,7 @@ def delete_my_account(
     db.query(AuthToken).filter(AuthToken.user_id == user.id).delete()
     db.query(LessonProgress).filter(LessonProgress.user_id == user.id).delete()
     db.query(Certificate).filter(Certificate.user_id == user.id).delete()
+    db.query(Review).filter(Review.user_id == user.id).delete()
     _tickets_of(db, user).delete(synchronize_session=False)
     db.query(Order).filter(Order.user_id == user.id).update({"user_id": None})
     # A team licence ends with its owner's account: pending invitations go, and the
