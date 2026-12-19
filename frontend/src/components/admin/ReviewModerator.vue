@@ -51,7 +51,7 @@ async function remove(review) {
 
 <template>
   <section aria-labelledby="reviews-admin-heading">
-    <p class="eyebrow">// 07 Reviews</p>
+    <p class="eyebrow">// 08 Reviews</p>
     <h2 id="reviews-admin-heading" class="font-display mt-2 text-2xl font-bold text-ink">
       Reviews
       <span class="ml-1 font-mono text-sm font-normal text-muted">({{ ops.reviews.total }})</span>

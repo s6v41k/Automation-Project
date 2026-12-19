@@ -163,6 +163,12 @@ endpoints — they don't duplicate any business logic.
   the owner's account drops the invitations and unlinks the colleagues (they keep access until their end date).
   Nothing here invoices anyone: it only decides who may watch. API: `GET /team`, `POST/DELETE /team/invites`,
   `DELETE /team/members/{id}`, `POST /team/leave`, `GET /team/invites/{token}`, `POST /team/join`.
+- **Certificate and "carry on" emails**: claiming a certificate emails it (PDF attached) once, and
+  `POST /internal/reminders/continue` (staff login or the internal key; `?dry_run=true` previews) emails
+  customers with a live plan who left a course unfinished for 7+ days (and under 60), with a link to the next
+  lesson and a one-click unsubscribe. At most one email per customer per 21 days, only for those with reminders
+  on, and only successful sends count, so a mail-server outage is retried next run. Staff can preview and send
+  from the dashboard's "Course reminders"; the n8n workflow can call it daily. Runs are audited.
 - **Course reviews and sorting**: a customer who has started a course (any saved lesson progress) can give
   it 1 to 5 stars and a short text under a name they choose (emails are refused: reviews are public). One
   review per course, editable and removable, kept even if the plan lapses; writes are rate limited. The

@@ -77,6 +77,9 @@ class User(Base):
     # that account's plan (app/team.py). A plain number, no foreign key: the owner's
     # deletion clears it by hand (routers/account.py).
     team_owner_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # When we last nudged this customer to carry on with a course (app/nudges.py),
+    # so nobody is nudged twice within the cooldown.
+    nudged_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class Review(Base):

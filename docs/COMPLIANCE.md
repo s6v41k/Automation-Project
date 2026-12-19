@@ -120,3 +120,6 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
     which the API refuses). It is personal data the author controls: they can edit or remove it, and it is erased
     with the account and included in the export (Privacy §2). Staff remove abusive ones from the dashboard; the
     removal is in the audit log. There is no pre-moderation, so a real launch may want a report button.
+16. **"Carry on with your course" emails:** sent under the same reminder-email switch and one-click unsubscribe as
+    renewal reminders (Privacy §6, Terms §5), at most one per 21 days. They are marketing-adjacent: if a lawyer
+    wants explicit opt-in for them, split the switch in two (`users.email_reminders` currently covers both).

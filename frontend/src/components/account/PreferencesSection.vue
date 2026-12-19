@@ -16,7 +16,7 @@ async function toggle(event) {
   saving.value = true;
   try {
     await auth.setReminderEmails(enabled);
-    toasts.success(enabled ? "Renewal reminders are on." : "Renewal reminders are off.");
+    toasts.success(enabled ? "Reminder emails are on." : "Reminder emails are off.");
   } catch (err) {
     // Put the box back: what's shown must match what's actually saved.
     event.target.checked = !enabled;
@@ -39,8 +39,9 @@ async function toggle(event) {
         :disabled="saving"
         @change="toggle"
       >
-        <span class="font-medium text-ink">Renewal reminders</span><br />
-        An email a few days before your plan ends. Emails you need — login codes, invoices and security notices —
+        <span class="font-medium text-ink">Reminder emails</span><br />
+        An email a few days before your plan ends, and a nudge if you stop partway through a course (at most one
+        every three weeks). Emails you need — login codes, invoices and security notices —
         are always sent.
       </AppCheckbox>
       <p v-if="error" role="alert" class="msg-error mt-3">{{ error }}</p>

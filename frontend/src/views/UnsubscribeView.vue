@@ -19,7 +19,7 @@ const submitting = ref(false);
 const card = computed(
   () =>
     ({
-      confirm: { eyebrow: "// Email preferences", title: "Stop renewal reminders?" },
+      confirm: { eyebrow: "// Email preferences", title: "Stop reminder emails?" },
       done: { eyebrow: "// Email preferences", title: "You're unsubscribed" },
       invalid: { eyebrow: "// Email preferences", title: "This link doesn't work" },
     })[status.value]
@@ -50,7 +50,7 @@ async function confirm() {
     <Transition name="step" mode="out-in">
       <div v-if="status === 'confirm'" key="confirm">
         <p class="text-sm text-ink-soft">
-          We'll stop emailing you before your plan ends. You'll still get emails you need — login codes, invoices
+          We'll stop emailing you before your plan ends and when you pause a course. You'll still get emails you need — login codes, invoices
           and security notices. You can turn reminders back on any time in your account.
         </p>
         <p v-if="error" role="alert" class="msg-error mt-4">{{ error }}</p>
@@ -62,7 +62,7 @@ async function confirm() {
       <div v-else-if="status === 'done'" key="done">
         <SuccessCheck />
         <p class="mt-3 text-sm text-ink-soft" role="status">
-          We won't send you renewal reminders any more. Plans don't renew automatically, so nothing will be
+          We won't send you reminder emails any more. Plans don't renew automatically, so nothing will be
           charged either way.
         </p>
         <RouterLink to="/" class="btn btn-ghost mt-6 w-full">Back to LoopCasts</RouterLink>

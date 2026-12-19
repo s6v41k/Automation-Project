@@ -1,5 +1,6 @@
 """Certificates of completion: claimed once every lesson of a course is done, checkable by anyone with the code."""
 
+import logging
 import secrets
 from datetime import datetime
 
@@ -10,9 +11,11 @@ from sqlalchemy.orm import Session
 from app.certificate_pdf import render_certificate_pdf, verification_url
 from app.database import get_db
 from app.deps import get_current_user
+from app.email import send_certificate_email, send_safely
 from app.models import Certificate, Course, CourseStatus, Lesson, LessonProgress, User
 from app.rate_limit import check_rate_limit
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 RATE_LIMIT_VERIFY = (60, 10 * 60)  # lookups / 10 min per client IP: codes can't be guessed by brute force
@@ -101,6 +104,12 @@ def claim_certificate(
     db.add(certificate)
     db.commit()
     db.refresh(certificate)
+    try:
+        pdf = render_certificate_pdf(certificate, course, len(lesson_ids))
+    except Exception:  # the certificate exists either way; the email just won't carry the PDF
+        logger.exception("Could not render certificate %s", certificate.code)
+        pdf = None
+    send_safely(send_certificate_email, user.email, course.title, certificate.code, verification_url(certificate.code), pdf)
     response.status_code = status.HTTP_201_CREATED
     return _out(certificate, course)
 

@@ -30,6 +30,13 @@ MAIL_FROM = os.environ.get("MAIL_FROM", "automation@loopcasts.example")
 # the backend container itself — this is where the user's browser is).
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")
 
+# "Carry on with your course" emails: a started, unfinished course that has sat untouched for
+# NUDGE_IDLE_DAYS (but not longer than NUDGE_GIVE_UP_DAYS: after that it's nagging), and never
+# more than one nudge per customer per NUDGE_COOLDOWN_DAYS.
+NUDGE_IDLE_DAYS = 7
+NUDGE_GIVE_UP_DAYS = 60
+NUDGE_COOLDOWN_DAYS = 21
+
 EMAIL_VERIFICATION_TOKEN_MINUTES = 60 * 24
 PASSWORD_RESET_TOKEN_MINUTES = 60
 LOGIN_OTP_MINUTES = 10

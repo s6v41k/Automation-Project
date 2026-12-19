@@ -117,6 +117,13 @@ export const useOpsStore = defineStore("ops", {
       this.promos = this.promos.map((p) => (p.id === promoId ? promo : p));
     },
 
+    // --- course reminders ---------------------------------------------------
+
+    // dryRun: who would be emailed, without sending anything
+    async runContinueReminders(dryRun) {
+      return this._send("POST", `/internal/reminders/continue?dry_run=${dryRun}`);
+    },
+
     // --- reviews -----------------------------------------------------------
 
     async fetchReviews(offset = 0, limit = 10) {

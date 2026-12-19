@@ -133,6 +133,32 @@ def send_order_confirmation_email(
     )
 
 
+def send_certificate_email(to: str, course_title: str, code: str, verify_url: str, pdf: bytes | None) -> None:
+    send_email(
+        to,
+        f"Your LoopCasts certificate: {course_title}",
+        f"Congratulations, you finished {course_title}!\n\n"
+        + ("Your certificate is attached as a PDF. " if pdf else "You can download your certificate from your account. ")
+        + "It also lives in your account under Certificates.\n\n"
+        f"Anyone you share the code with can check it is genuine:\n  Code: {code}\n  {verify_url}\n",
+        attachments=[(f"certificate-{code}.pdf", pdf, "application/pdf")] if pdf else None,
+    )
+
+
+def send_continue_course_email(
+    to: str, course_title: str, completed: int, total: int, link: str, unsubscribe_url: str
+) -> None:
+    send_email(
+        to,
+        f"Pick up where you left off: {course_title}",
+        f"You've done {completed} of {total} lessons of {course_title}. "
+        f"The next one is waiting:\n\n{link}\n\n"
+        "Your progress is saved, so it opens right where you stopped.\n\n"
+        "-- \nDon't want these? Stop reminder emails with one click:\n"
+        f"{unsubscribe_url}\n",
+    )
+
+
 def send_team_invite_email(to: str, owner_email: str, link: str, days_valid: int) -> None:
     send_email(
         to,

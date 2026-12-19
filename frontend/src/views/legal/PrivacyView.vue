@@ -195,7 +195,7 @@ import { COMPANY } from "../../config/company";
         request.
       </li>
       <li>
-        <strong>Stop reminder emails</strong> — the switch on your account page, or the unsubscribe link in
+        <strong>Stop reminder emails</strong> (plan renewal and "carry on with your course") — the switch on your account page, or the unsubscribe link in
         the email itself.
       </li>
     </ul>

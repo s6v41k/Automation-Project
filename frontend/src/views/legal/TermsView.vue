@@ -55,7 +55,7 @@ import { GRACE_PERIOD_DAYS, WITHDRAWAL_DAYS } from "../../config/company";
     <h2>5. No automatic renewal</h2>
     <p>
       Plans <strong>do not renew automatically</strong>. A plan with a fixed period ends on its end date. We
-      send a reminder email shortly before (you can switch these off in your account, or with the link in the
+      send a reminder email shortly before (you can switch reminder emails off in your account, or with the link in the
       email), but we never charge you for a new period unless you place a new order. After a plan ends, access
       stays on for a {{ GRACE_PERIOD_DAYS }}-day grace period and is then switched off. Your account and data
       remain until you delete them, and you can renew by ordering again.
