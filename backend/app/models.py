@@ -73,6 +73,24 @@ class User(Base):
     # Staff may open the ops dashboard with their own login. Granted from the
     # command line only (python -m app.staff grant <email>), never through the site.
     is_staff: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Set for a colleague who joined someone's team licence: their access follows
+    # that account's plan (app/team.py). A plain number, no foreign key: the owner's
+    # deletion clears it by hand (routers/account.py).
+    team_owner_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class TeamInvite(Base):
+    """A colleague invited to a team licence who hasn't joined yet. Holds a seat until it
+    is accepted, cancelled or expires."""
+
+    __tablename__ = "team_invites"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+    token: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
 class AuditEntry(Base):

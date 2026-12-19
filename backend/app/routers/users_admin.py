@@ -15,6 +15,7 @@ from app import audit
 from app.database import get_db
 from app.deps import staff_actor
 from app.models import AuditEntry, User
+from app.team import sync_members
 
 router = APIRouter(prefix="/internal", dependencies=[Depends(staff_actor)])
 
@@ -81,6 +82,7 @@ def extend_plan(user_id: int, payload: ExtendIn, db: Session = Depends(get_db), 
     base = user.end_date if user.end_date and user.end_date > today else today
     user.end_date = base + timedelta(days=payload.days)
     user.active = True
+    sync_members(db, user)
     audit.record(db, actor, "user.extend", f"user:{user.id}", f"+{payload.days} days, now until {user.end_date}")
     db.commit()
     db.refresh(user)

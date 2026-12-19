@@ -111,6 +111,15 @@ import { COMPANY } from "../../config/company";
         </tr>
         <tr>
           <td>
+            <strong>Team licences:</strong> if you buy one and invite colleagues, the email address you
+            enter for each of them, and which account they joined
+          </td>
+          <td>To send the invitation and give the colleague access under your plan</td>
+          <td>Contract (with the buyer), legitimate interest (the colleague)</td>
+          <td>An invitation is deleted once accepted, cancelled or after 14 days. The link to the team ends when anyone leaves or the buyer deletes their account</td>
+        </tr>
+        <tr>
+          <td>
             <strong>Server logs:</strong> IP address, time, the page or API address requested
           </td>
           <td>Security, abuse prevention, fixing faults</td>

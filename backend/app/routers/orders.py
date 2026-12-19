@@ -10,6 +10,7 @@ from app.config import (
     PAYMENT_IBAN,
     PRODUCT_PRICES,
     PRODUCT_RENEWAL_DAYS,
+    TEAM_SEATS,
     VAT_RATE,
 )
 from app.database import get_db
@@ -77,6 +78,7 @@ def list_products():
                 vat_amount=vat,
                 total=round(price + vat, 2),
                 duration_days=PRODUCT_RENEWAL_DAYS.get(product),
+                seats=TEAM_SEATS if product == "team" else None,
             )
         )
     return out

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.config import PRODUCT_RENEWAL_DAYS
 from app.models import Invoice, InvoiceStatus, User
+from app.team import sync_members
 
 
 def settle_invoice(db: Session, invoice: Invoice) -> None:
@@ -31,3 +32,6 @@ def activate_user_from_paid_invoice(db: Session, invoice: Invoice) -> None:
     if renewal_days:
         base = user.end_date if user.end_date and user.end_date > date.today() else date.today()
         user.end_date = base + timedelta(days=renewal_days)
+    if invoice.order.product == "team":
+        user.product = "team"
+    sync_members(db, user)

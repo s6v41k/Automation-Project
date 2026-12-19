@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app import team
 from app.config import RATE_LIMIT_LOGIN
 from app.database import get_db
 from app.deps import get_current_user
@@ -14,6 +15,7 @@ from app.models import (
     LessonProgress,
     Order,
     SupportTicket,
+    TeamInvite,
     User,
     utcnow_naive,
 )
@@ -35,6 +37,20 @@ def _tickets_of(db: Session, user: User):
     return db.query(SupportTicket).filter(
         or_(SupportTicket.user_id == user.id, func.lower(SupportTicket.email) == user.email.lower())
     )
+
+
+def _team_export(db: Session, user: User) -> dict | None:
+    """The team licence this person owns or belongs to, as far as it concerns them."""
+    if user.team_owner_id:
+        owner = db.get(User, user.team_owner_id)
+        return {"role": "member", "owner_email": owner.email if owner else None}
+    if not team.is_owner(db, user):
+        return None
+    return {
+        "role": "owner",
+        "members": [m.email for m in team.members_of(db, user)],
+        "pending_invitations": [i.email for i in team.open_invites(db, user)],
+    }
 
 
 @router.get("/me/export")
@@ -95,6 +111,7 @@ def export_my_data(response: Response, user: User = Depends(get_current_user), d
             {"code": c.code, "course": course.title, "name_on_certificate": c.name, "issued_at": c.issued_at.isoformat() + "Z"}
             for c, course in certificates
         ],
+        "team": _team_export(db, user),
         "support_messages": [
             {
                 "id": t.id,
@@ -165,6 +182,10 @@ def delete_my_account(
     db.query(Certificate).filter(Certificate.user_id == user.id).delete()
     _tickets_of(db, user).delete(synchronize_session=False)
     db.query(Order).filter(Order.user_id == user.id).update({"user_id": None})
+    # A team licence ends with its owner's account: pending invitations go, and the
+    # colleagues are no longer linked (they keep access until their end date).
+    db.query(TeamInvite).filter(TeamInvite.owner_id == user.id).delete()
+    db.query(User).filter(User.team_owner_id == user.id).update({"team_owner_id": None})
     db.delete(user)
     db.commit()
 

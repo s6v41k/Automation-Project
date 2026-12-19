@@ -147,6 +147,7 @@ async function copyReference() {
                 : "One-off purchase"
             }}
           </p>
+          <p v-if="plan.seats" class="mt-1 text-xs text-ink-soft">For {{ plan.seats }} people</p>
           <button
             type="button"
             :aria-label="`Choose the ${plan.product} plan`"
@@ -228,6 +229,9 @@ async function copyReference() {
             start within moments).
           </li>
           <li>It does not renew automatically, and you can cancel this order until it's paid.</li>
+          <li v-if="selected.product === 'team'">
+            It covers {{ selected.seats }} people, you included. Invite your colleagues from the Team section of this page once it's paid.
+          </li>
           <li v-if="selected.product === 'team'">
             For team licences, our
             <RouterLink to="/dpa" target="_blank" class="link">Data Processing Agreement</RouterLink> applies.

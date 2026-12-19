@@ -81,6 +81,12 @@ const router = createRouter({
       meta: { title: "Unsubscribe" },
     },
     {
+      path: "/team/join",
+      name: "team-join",
+      component: () => import("../views/TeamJoinView.vue"),
+      meta: { title: "Join a team" },
+    },
+    {
       path: "/account",
       name: "account",
       component: () => import("../views/AccountView.vue"),

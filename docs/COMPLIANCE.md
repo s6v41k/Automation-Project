@@ -112,3 +112,7 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
    (that is why the legal version was bumped to 2026-12-19). Before going live: create the Stripe account in
    the company's name, register the webhook endpoint, test with Stripe's test cards, and check Stripe's
    Data Processing Agreement and the refund process (a refund in Stripe does not yet reverse the plan here).
+14. **Team licences:** invitations send the colleague's email address a message on the buyer's behalf and store it
+   until accepted, cancelled or 14 days (Privacy §2). The DPA (`/dpa`) is what covers the buyer's company as
+   a business customer. Colleagues who join accept no separate terms of their own yet: consider making the
+   join page show the Terms checkbox if a lawyer says so.

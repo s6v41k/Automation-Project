@@ -11,6 +11,7 @@ from app.config import (
     PRODUCT_PRICES,
     PRODUCT_RENEWAL_DAYS,
     SUPPORT_EMAIL,
+    TEAM_SEATS,
     VAT_RATE,
     WITHDRAWAL_DAYS,
 )
@@ -96,8 +97,10 @@ def faq_entries() -> list[dict]:
             "topic": "Plans",
             "question": "Who is covered by a team licence?",
             "answer": (
-                "A team licence covers the members of the organisation that bought it. An individual plan is for "
-                "one person: please don't share your login."
+                f"A team licence covers {TEAM_SEATS} people: the person who buys it and up to {TEAM_SEATS - 1} colleagues. "
+                "The buyer invites colleagues by email from the Team section of their account page, and can swap "
+                "them at any time. Everyone has access for as long as the team plan runs, and renewing it renews "
+                "all seats. An individual plan is for one person: please don't share your login."
             ),
         },
         {

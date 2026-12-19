@@ -131,3 +131,16 @@ def send_order_confirmation_email(
         + ("\n\nThe invoice is attached as a PDF." if invoice_pdf else ""),
         attachments=[(f"invoice-{invoice_number}.pdf", invoice_pdf, "application/pdf")] if invoice_pdf else None,
     )
+
+
+def send_team_invite_email(to: str, owner_email: str, link: str, days_valid: int) -> None:
+    send_email(
+        to,
+        f"{owner_email} invited you to their LoopCasts team",
+        f"{owner_email} has a LoopCasts team licence and invited you to join it.\n\n"
+        "Accepting gives you access to all courses for as long as their plan runs. "
+        "Sign in (or create an account) with this email address, then open:\n\n"
+        f"{link}\n\n"
+        f"The invitation is valid for {days_valid} days and only works for {to}.\n"
+        "If you don't know this person, ignore this email: nothing happens unless you accept.\n",
+    )

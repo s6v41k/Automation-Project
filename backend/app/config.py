@@ -45,6 +45,10 @@ VAT_RATE = 0.21  # Belgium standard rate
 # recurring end_date), so it's not in this map.
 PRODUCT_RENEWAL_DAYS = {"monthly": 30, "yearly": 365, "team": 365}
 
+# A team licence: this many people in all, the buyer included (see app/team.py).
+TEAM_SEATS = 5
+TEAM_INVITE_DAYS = 14
+
 # Where customers send bank transfers. Not hardcoded: these are the company's
 # real bank details, set per environment (see .env.example).
 PAYMENT_IBAN = os.environ.get("PAYMENT_IBAN", "")

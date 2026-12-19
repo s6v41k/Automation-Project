@@ -121,6 +121,8 @@ class ProductOut(BaseModel):
     total: float  # incl. VAT — what the customer actually pays
     # How long access lasts after payment; None = one-off purchase, no expiry.
     duration_days: int | None
+    # For a team licence: how many people it covers, the buyer included.
+    seats: int | None = None
 
 
 class CreateOrderRequest(BaseModel):

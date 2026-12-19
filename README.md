@@ -154,6 +154,15 @@ endpoints — they don't duplicate any business logic.
   order can be cancelled. A payment matched to the invoice (by n8n, a human
   on the ops dashboard, or an AI client via MCP) activates the account and
   extends its `end_date`.
+- **Team licences**: the `team` plan covers 5 people (`TEAM_SEATS`): the buyer plus 4 colleagues. The buyer
+  (whoever has a paid team order) gets a "Team" section on the account page: a seat meter, invite by email,
+  remove or cancel. The invitation email links to `/team/join?token=...`, valid 14 days and only for the invited
+  address; joining is an explicit button (mail scanners open links). A colleague gets access until the owner's
+  end date, and renewing the owner's plan (a matched payment, a card payment or a staff extension) renews every
+  seat. Removing someone, or leaving, switches them off unless they have a longer plan of their own. Deleting
+  the owner's account drops the invitations and unlinks the colleagues (they keep access until their end date).
+  Nothing here invoices anyone: it only decides who may watch. API: `GET /team`, `POST/DELETE /team/invites`,
+  `DELETE /team/members/{id}`, `POST /team/leave`, `GET /team/invites/{token}`, `POST /team/join`.
 - **Promo codes**: staff create percentage codes (1 to 90 %, optional use limit and expiry date) in the
   dashboard's "Promo codes" section and can pause them (never delete). Customers type one in the order
   review; `POST /promo/check` (rate limited) shows the new price and `POST /orders` accepts `promo_code`.
