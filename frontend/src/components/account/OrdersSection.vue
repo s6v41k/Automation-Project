@@ -20,6 +20,7 @@ const STATUS = {
   paid: { label: "Paid", classes: "badge-ok" },
   mismatched: { label: "Under review", classes: "badge-warn" },
   cancelled: { label: "Cancelled", classes: "badge-muted" },
+  refunded: { label: "Refunded", classes: "badge-muted" },
 };
 
 async function downloadInvoice(order) {

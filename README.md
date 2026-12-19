@@ -173,7 +173,9 @@ endpoints — they don't duplicate any business logic.
   it 1 to 5 stars and a short text under a name they choose (emails are refused: reviews are public). One
   review per course, editable and removable, kept even if the plan lapses; writes are rate limited. The
   catalogue shows the average on each card and can be sorted (top rated, shortest, longest, A to Z). Staff
-  see the latest reviews in the dashboard's "Reviews" section and can remove one (audited). Reviews are in
+  see the latest reviews in the dashboard's "Reviews" section and can remove one (audited). Signed-in
+  customers can report someone else's review (spam, abusive, off topic, other); staff see a "Reported"
+  tab and either remove the review or keep it and clear its reports. Reviews are in
   the data export and erased with the account. API: `GET /courses/{id}/reviews`, `GET/PUT/DELETE
   /courses/{id}/review`, `GET /internal/reviews`, `DELETE /internal/reviews/{id}`.
 - **Promo codes**: staff create percentage codes (1 to 90 %, optional use limit and expiry date) in the
@@ -186,13 +188,28 @@ endpoints — they don't duplicate any business logic.
 - **Card payments (Stripe, optional)**: set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`
   and unpaid orders get a "Pay by card" button. `POST /orders/{id}/checkout` opens a Stripe Checkout
   session for the invoice total (card details never touch our servers). Only Stripe's signed webhook
-  (`POST /webhooks/stripe`, events `checkout.session.completed` and `...async_payment_succeeded`) marks
+  (`POST /webhooks/stripe`, events `checkout.session.completed` and `...async_payment_succeeded`, plus `charge.refunded` for refunds) marks
   the invoice paid and starts the plan, the same way a matched bank payment does. Repeated events are
   harmless; a wrong amount puts the invoice "under review"; money that arrives for an order the customer
   cancelled is logged for a manual refund. With the keys empty the feature is off and the API behaves
   as before. To try it for real: use a Stripe *test* key, and forward events with `stripe listen
   --forward-to localhost:8000/webhooks/stripe` (it prints the webhook secret). Tested here with a
   stand-in for Stripe's API and signed test events, not against Stripe itself.
+- **Refunds**: in the dashboard's Customers section, "Orders" opens a customer's invoices and a paid one
+  has a two-click "Refund" (always the whole invoice). A card payment is refunded through Stripe; a bank
+  payment is refunded by a person, and staff only record it (the screen says so). Either way the days that
+  order added to the plan are taken back (a longer plan bought separately keeps its time) and the account
+  is switched off if nothing is left; the customer gets an email and sees the order as "Refunded", and the
+  audit log records it. A refund made on Stripe's own dashboard does the same through the webhook, so add the
+  event `charge.refunded` to the endpoint's events. Colleagues on a refunded team licence keep their
+  current end dates. There is no credit-note PDF yet.
+- **Video upload**: on a lesson in the dashboard, "Upload video file" sends an MP4 or WebM (checked by
+  content, up to `MAX_VIDEO_MB`, default 1024) with a progress bar; the browser reads the video's length
+  and fills it in, so the course totals follow. Files land in `VIDEO_DIR` as `lesson-<id>-<random>.mp4|webm`
+  and the lesson points at `/media/...`; replacing the video, pointing the lesson elsewhere or deleting it
+  removes the old file (files we didn't create are never deleted). In the production-style run they live in the
+  `videos` volume; they are not in `backups/`, so back that volume up separately. For big libraries use
+  object storage and paste the URL instead.
 - **Staff access and audit log**: the `/admin` dashboard is for signed-in staff (the normal login with
   its email code), not for a shared key. A staff member is an ordinary account with `is_staff` set, and that is
   only ever done on the command line: `docker compose exec api python -m app.staff grant you@example.com`

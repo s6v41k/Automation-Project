@@ -37,3 +37,6 @@ Thumbs.db
 
 # Database backups (personal data: never commit)
 backups/
+
+# videos uploaded from the dashboard (the demo video stays in git)
+backend/videos/lesson-*

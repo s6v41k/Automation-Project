@@ -5,3 +5,4 @@ __pycache__
 # generated demo passwords and scratch databases never belong in an image
 seed_passwords.txt
 test_seed.db
+videos/lesson-*

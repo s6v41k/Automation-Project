@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { apiFetch } from "../api/client";
+import { apiFetch, apiUrl } from "../api/client";
 import { useAuthStore } from "./auth";
 
 // The back office is for signed-in staff: every call carries the person's own
@@ -95,6 +95,15 @@ export const useOpsStore = defineStore("ops", {
       return user;
     },
 
+    // a customer's invoices, and giving the money back for a paid one
+    async fetchInvoices(userId) {
+      return this._get(`/internal/users/${userId}/invoices`);
+    },
+
+    async refundInvoice(invoiceId) {
+      return this._post(`/internal/invoices/${invoiceId}/refund`);
+    },
+
     async setUserActive(userId, active) {
       await this._post(`/internal/accounts/${userId}/${active ? "reactivate" : "deactivate"}`);
       this._replaceUser({ ...this.users.items.find((u) => u.id === userId), active });
@@ -187,6 +196,39 @@ export const useOpsStore = defineStore("ops", {
     async updateLesson(courseId, lessonId, body) {
       await this._send("PATCH", `/internal/lessons/${lessonId}`, body);
       await Promise.all([this.fetchLessons(courseId), this._refreshCourse(courseId)]);
+    },
+
+    // A video file, sent with XMLHttpRequest because fetch can't report upload progress.
+    // `seconds` is the length the browser read from the file (or null).
+    uploadLessonVideo(courseId, lessonId, file, seconds, onProgress) {
+      const form = new FormData();
+      form.append("file", file);
+      if (seconds) form.append("duration_seconds", String(seconds));
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", apiUrl(`/internal/lessons/${lessonId}/video`));
+        xhr.setRequestHeader("Authorization", `Bearer ${useAuthStore().token}`);
+        xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+        xhr.onerror = () => reject(new Error("The upload was interrupted. Check your connection and try again."));
+        xhr.onload = async () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            this.changes++;
+            await Promise.all([this.fetchLessons(courseId), this._refreshCourse(courseId)]);
+            resolve();
+            return;
+          }
+          let message = `The upload failed (${xhr.status})`;
+          try {
+            const detail = JSON.parse(xhr.responseText).detail;
+            if (typeof detail === "string") message = detail;
+            else if (Array.isArray(detail)) message = detail.map((d) => d.msg).join(" ");
+          } catch {
+            /* not JSON: keep the generic message */
+          }
+          reject(new Error(message));
+        };
+        xhr.send(form);
+      });
     },
 
     async moveLesson(courseId, lessonId, direction) {

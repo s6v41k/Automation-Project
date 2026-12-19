@@ -5,19 +5,23 @@ every change is written to the audit log. The course's video count and length ar
 catalogue can't disagree with what a customer actually gets.
 """
 
+import logging
+import secrets
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app import audit
+from app.config import MAX_VIDEO_MB, VIDEO_DIR
 from app.database import get_db
 from app.deps import staff_actor
 from app.models import Course, CourseStatus, Lesson, LessonProgress
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/internal", dependencies=[Depends(staff_actor)])
 
 Level = Literal["beginner", "intermediate", "advanced"]
@@ -274,12 +278,92 @@ def update_lesson(
         raise HTTPException(status_code=422, detail="title can't be empty")
     if "duration_seconds" in data and data["duration_seconds"] is None:
         raise HTTPException(status_code=422, detail="duration_seconds can't be empty")
+    old_video = lesson.video_url
     for field, value in data.items():
         setattr(lesson, field, value)
     db.flush()
     _sync_totals(db, _course_or_404(db, lesson.course_id))
     audit.record(db, actor, "lesson.update", f"lesson:{lesson.id}", _changes(data))
     db.commit()
+    if "video_url" in data and data["video_url"] != old_video:
+        _forget_upload(old_video)
+    db.refresh(lesson)
+    return lesson
+
+
+# --- video upload ------------------------------------------------------------
+
+UPLOAD_PREFIX = "lesson-"  # files we saved ourselves; anything else in the folder is never deleted
+CHUNK = 1024 * 1024
+
+
+def _video_extension(head: bytes) -> str | None:
+    """What the first bytes say the file is: MP4/MOV (an 'ftyp' box) or WebM/Matroska."""
+    if head[4:8] == b"ftyp":
+        return ".mp4"
+    if head[:4] == b"\x1a\x45\xdf\xa3":
+        return ".webm"
+    return None
+
+
+def _forget_upload(url: str | None) -> None:
+    """Delete the file behind a /media/ link we created, once nothing points at it any more."""
+    if not url or not url.startswith(f"/media/{UPLOAD_PREFIX}"):
+        return
+    path = (VIDEO_DIR / url.removeprefix("/media/")).resolve()
+    if path.parent == VIDEO_DIR.resolve() and path.is_file():
+        path.unlink(missing_ok=True)
+
+
+@router.post("/lessons/{lesson_id}/video", response_model=LessonAdminOut)
+def upload_lesson_video(
+    lesson_id: int,
+    request: Request,
+    file: UploadFile = File(...),
+    duration_seconds: int | None = Form(default=None, ge=1, le=60 * 60 * 12),
+    db: Session = Depends(get_db),
+    actor: str = Depends(staff_actor),
+):
+    """Put a video file on the server and point the lesson at it. MP4 or WebM, checked by content,
+    not by name. If the browser could read the length it sends it, so staff needn't type it."""
+    lesson = _lesson_or_404(db, lesson_id)
+    limit = MAX_VIDEO_MB * 1024 * 1024
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > limit + CHUNK:
+        raise HTTPException(status_code=413, detail=f"That file is too big (the limit is {MAX_VIDEO_MB} MB)")
+
+    head = file.file.read(16)
+    extension = _video_extension(head)
+    if extension is None:
+        raise HTTPException(status_code=422, detail="That doesn't look like an MP4 or WebM video")
+    file.file.seek(0)
+
+    VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+    name = f"{UPLOAD_PREFIX}{lesson.id}-{secrets.token_hex(6)}{extension}"
+    final = VIDEO_DIR / name
+    partial = VIDEO_DIR / f"{name}.part"
+    written = 0
+    try:
+        with partial.open("wb") as out:
+            while chunk := file.file.read(CHUNK):
+                written += len(chunk)
+                if written > limit:
+                    raise HTTPException(status_code=413, detail=f"That file is too big (the limit is {MAX_VIDEO_MB} MB)")
+                out.write(chunk)
+        partial.replace(final)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
+
+    old_video = lesson.video_url
+    lesson.video_url = f"/media/{name}"
+    if duration_seconds:
+        lesson.duration_seconds = duration_seconds
+        db.flush()
+        _sync_totals(db, _course_or_404(db, lesson.course_id))
+    audit.record(db, actor, "lesson.video", f"lesson:{lesson.id}", f"{name}, {written // (1024 * 1024)} MB")
+    db.commit()
+    _forget_upload(old_video)
     db.refresh(lesson)
     return lesson
 
@@ -325,6 +409,7 @@ def delete_lesson(lesson_id: int, db: Session = Depends(get_db), actor: str = De
             )
     db.query(LessonProgress).filter(LessonProgress.lesson_id == lesson.id).delete()
     audit.record(db, actor, "lesson.delete", f"lesson:{lesson.id}", f"course {course.id}: {lesson.title}")
+    video = lesson.video_url
     db.delete(lesson)
     db.flush()
     # Ascending, one at a time: each target position was just freed by the previous step.
@@ -335,4 +420,5 @@ def delete_lesson(lesson_id: int, db: Session = Depends(get_db), actor: str = De
             db.flush()
     _sync_totals(db, course)
     db.commit()
+    _forget_upload(video)
     return db.query(Lesson).filter(Lesson.course_id == course.id).order_by(Lesson.position).all()

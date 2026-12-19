@@ -159,6 +159,21 @@ def send_continue_course_email(
     )
 
 
+def send_refund_email(to: str, invoice_number: str, total: float, by_card: bool) -> None:
+    how = (
+        "It goes back to the card you paid with; your bank usually shows it within 5 to 10 days."
+        if by_card
+        else "We'll send it back by bank transfer to the account it came from; reply to this email if that account has changed."
+    )
+    send_email(
+        to,
+        f"Your LoopCasts refund ({invoice_number})",
+        f"We've refunded invoice {invoice_number}: {total:.2f} EUR.\n\n{how}\n\n"
+        "The access that order gave you has ended. Your account and your progress are kept, "
+        "and you can place a new order any time.\n",
+    )
+
+
 def send_team_invite_email(to: str, owner_email: str, link: str, days_valid: int) -> None:
     send_email(
         to,

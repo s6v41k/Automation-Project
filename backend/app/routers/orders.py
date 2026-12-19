@@ -58,7 +58,7 @@ def _order_out(order: Order) -> OrderOut:
         total=round(float(order.price) + vat, 2) if vat is not None else None,
         order_date=order.order_date,
         invoice_number=invoice.invoice_number if invoice else None,
-        invoice_status=invoice.status.value if invoice else None,
+        invoice_status=("refunded" if invoice.refunded_at else invoice.status.value) if invoice else None,
         promo_code=order.promo_code,
         discount_amount=float(order.discount_amount) if order.discount_amount is not None else None,
     )

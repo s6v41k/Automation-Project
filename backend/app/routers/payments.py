@@ -14,10 +14,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.billing import settle_invoice
+from app import audit
+from app.billing import refund_invoice, settle_invoice
 from app.config import FRONTEND_URL, PAYMENT_CURRENCY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
 from app.database import get_db
 from app.deps import get_current_user
+from app.email import send_refund_email, send_safely
 from app.metrics import payments_matched_total
 from app.models import Invoice, InvoiceStatus, Order, User
 
@@ -106,6 +108,8 @@ async def stripe_webhook(request: Request, db: Session = Depends(get_db)):
     event = event.to_dict()  # the library's own object isn't a dict (no .get)
     if event["type"] in PAID_EVENTS:
         _handle_paid_session(db, event["data"]["object"])
+    elif event["type"] == "charge.refunded":
+        _handle_refunded_charge(db, event["data"]["object"])
     # Anything else is an event we didn't ask for or don't act on: acknowledge it,
     # or Stripe keeps retrying.
     return {"received": True}
@@ -136,6 +140,31 @@ def _handle_paid_session(db: Session, session) -> None:
         return
 
     invoice.stripe_session_id = session.get("id")
+    invoice.stripe_payment_intent = session.get("payment_intent")
     settle_invoice(db, invoice)
     db.commit()
     payments_matched_total.labels(source="stripe").inc()
+
+
+def _handle_refunded_charge(db: Session, charge) -> None:
+    """A refund made on Stripe's side (their dashboard) must take the plan back too. Refunds
+    that staff start from our dashboard are already recorded, so this finds nothing to do."""
+    intent = charge.get("payment_intent")
+    if not intent or not charge.get("refunded"):  # not a full refund: a person has to decide
+        if intent:
+            logger.warning("Partial refund on payment %s: nothing changed, please review", intent)
+        return
+    invoice = db.query(Invoice).filter(Invoice.stripe_payment_intent == intent).with_for_update().first()
+    if invoice is None or invoice.refunded_at is not None:
+        return
+    note = refund_invoice(db, invoice, "stripe-dashboard")
+    audit.record(db, "stripe", "invoice.refund", f"invoice:{invoice.id}", f"{invoice.invoice_number}, made on Stripe; {note}")
+    db.commit()
+    _tell_customer(invoice, by_card=True)
+
+
+def _tell_customer(invoice: Invoice, by_card: bool) -> None:
+    to = invoice.order.email if invoice.order else None
+    if to:
+        total = float(invoice.amount) + float(invoice.vat_amount)
+        send_safely(send_refund_email, to, invoice.invoice_number, total, by_card)

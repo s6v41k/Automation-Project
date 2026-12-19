@@ -18,6 +18,8 @@ services:
     # Replaces (not adds to) the development mount of ./backend: the code comes from the image.
     volumes: !override
       - ./starting-point:/starting-point:ro
+      # lesson videos uploaded from the dashboard; a fresh volume starts with the demo video from the image
+      - videos:/app/videos
     environment:
       FRONTEND_URL: ${PUBLIC_URL:-http://localhost}
     # One worker on purpose: the rate limiter keeps its counters in memory.
@@ -77,3 +79,6 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "false"
     ports: !override
       - "127.0.0.1:3000:3000"
+
+volumes:
+  videos:

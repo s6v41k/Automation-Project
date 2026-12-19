@@ -88,6 +88,8 @@ RATE_LIMIT_RESEND_VERIFICATION = (3, 60 * 60)  # 3 / hour, keyed by email
 # VIDEO_DIR, streamed by the API to a customer holding a signed link) or an
 # https URL (the API redirects to it, so it stays out of the page's data). Either
 # way the player only ever sees a short-lived signed link, never video_url itself.
+# Largest video a staff member can upload from the dashboard.
+MAX_VIDEO_MB = int(os.environ.get("MAX_VIDEO_MB", "1024"))
 VIDEO_DIR = Path(os.environ.get("VIDEO_DIR", Path(__file__).resolve().parent.parent / "videos"))
 DEMO_VIDEO_URL = os.environ.get("DEMO_VIDEO_URL", "/media/demo-lesson.webm")
 

@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from sqlalchemy.orm import Session
 
 from app.config import PRODUCT_RENEWAL_DAYS
-from app.models import Invoice, InvoiceStatus, User
+from app.models import Invoice, InvoiceStatus, User, utcnow_naive
 from app.team import sync_members
 
 
@@ -35,3 +35,23 @@ def activate_user_from_paid_invoice(db: Session, invoice: Invoice) -> None:
     if invoice.order.product == "team":
         user.product = "team"
     sync_members(db, user)
+
+
+def refund_invoice(db: Session, invoice: Invoice, ref: str) -> str:
+    """Record that a paid invoice was refunded in full and take back what it gave: the days its
+    plan added to the customer's end date (a longer plan bought separately keeps its own time).
+    If that leaves them with no time, the account is switched off. Colleagues on a team licence
+    keep their own end dates. The caller commits. Returns a short note for the audit log."""
+    invoice.refunded_at = utcnow_naive()
+    invoice.refund_ref = ref
+    if not invoice.order or not invoice.order.user_id:
+        return "no account to change"
+    user = db.get(User, invoice.order.user_id)
+    if not user:
+        return "no account to change"
+    days = PRODUCT_RENEWAL_DAYS.get(invoice.order.product, 0)
+    if days and user.end_date:
+        user.end_date = user.end_date - timedelta(days=days)
+    if user.end_date is None or user.end_date <= date.today():  # nothing left beyond today
+        user.active = False
+    return f"plan -{days} days, account {'on until ' + str(user.end_date) if user.active else 'off'}"

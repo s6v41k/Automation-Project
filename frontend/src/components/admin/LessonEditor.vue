@@ -1,12 +1,15 @@
 <script setup>
 import { computed, ref } from "vue";
 import { formatClock, parseClock } from "../../utils/format";
+import { useToastStore } from "../../stores/toast";
 import Icon from "../ui/Icon.vue";
+import SwapText from "../ui/SwapText.vue";
 
 // One lesson row. With no `lesson` it is the "add a lesson" form. `save` is async;
 // a rejection is shown here, next to the fields that caused it.
 const props = defineProps({
   save: { type: Function, required: true },
+  upload: { type: Function, default: null }, // (file, seconds, onProgress) => Promise
   lesson: { type: Object, default: null },
   first: { type: Boolean, default: false },
   last: { type: Boolean, default: false },
@@ -20,6 +23,51 @@ const videoUrl = ref(props.lesson?.video_url ?? "");
 const summary = ref(props.lesson?.summary ?? "");
 const error = ref("");
 const confirming = ref(false);
+const toasts = useToastStore();
+
+// Uploading a video file straight from the browser (existing lessons only).
+const picker = ref(null);
+const uploading = ref(false);
+const progress = ref(0); // 0..1 while sending
+const MAX_MB = 1024;
+
+// The browser can read a file's length without sending it anywhere.
+function readLength(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const probe = document.createElement("video");
+    const done = (seconds) => {
+      URL.revokeObjectURL(url);
+      resolve(seconds);
+    };
+    probe.preload = "metadata";
+    probe.onloadedmetadata = () => done(Number.isFinite(probe.duration) ? Math.max(1, Math.round(probe.duration)) : null);
+    probe.onerror = () => done(null);
+    probe.src = url;
+  });
+}
+
+async function chosen(event) {
+  const file = event.target.files?.[0];
+  event.target.value = ""; // so choosing the same file again still fires
+  if (!file) return;
+  error.value = "";
+  if (file.size > MAX_MB * 1024 * 1024) {
+    error.value = `That file is over ${MAX_MB} MB.`;
+    return;
+  }
+  uploading.value = true;
+  progress.value = 0;
+  try {
+    const seconds = await readLength(file);
+    await props.upload(file, seconds, (fraction) => (progress.value = fraction));
+    toasts.success(seconds ? `Video uploaded (${formatClock(seconds)}).` : "Video uploaded.");
+  } catch (err) {
+    error.value = err.message ?? "The upload failed.";
+  } finally {
+    uploading.value = false;
+  }
+}
 
 const isNew = computed(() => !props.lesson);
 const dirty = computed(
@@ -110,6 +158,18 @@ function remove() {
           maxlength="2000"
           placeholder="One-line summary (optional)"
         />
+      </div>
+    </div>
+    <div v-if="upload && !isNew" class="mt-2 sm:ml-8">
+      <input :id="`lf-${lesson.id}`" ref="picker" type="file" accept="video/mp4,video/webm,.mp4,.webm" class="sr-only" tabindex="-1" @change="chosen" />
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="button" class="btn btn-ghost btn-sm" :disabled="busy || uploading" @click="picker.click()">
+          <SwapText :text="uploading ? `Uploading ${Math.round(progress * 100)}%` : lesson.video_url ? 'Replace video file' : 'Upload video file'" />
+        </button>
+        <span class="font-mono text-[11px] text-muted">MP4 or WebM, up to {{ MAX_MB }} MB. The length is filled in for you.</span>
+      </div>
+      <div v-if="uploading" class="mt-2 h-1.5 overflow-hidden rounded-full bg-paper-deep" role="progressbar" :aria-valuenow="Math.round(progress * 100)" aria-valuemin="0" aria-valuemax="100" aria-label="Upload progress">
+        <div class="h-full rounded-full bg-accent transition-[width] duration-200 ease-out" :style="{ width: `${progress * 100}%` }" />
       </div>
     </div>
     <p v-if="error" role="alert" class="msg-error mt-2 sm:ml-8">{{ error }}</p>

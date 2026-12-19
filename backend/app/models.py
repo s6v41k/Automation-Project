@@ -299,6 +299,13 @@ class Invoice(Base):
     # The Stripe Checkout session of the latest card attempt; NULL for invoices
     # paid (or still to be paid) by bank transfer. Kept for support and refunds.
     stripe_session_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # The Stripe payment that settled the invoice, if it was paid by card: what a refund is made against.
+    stripe_payment_intent: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # Set when the money went back to the customer (app/billing.py::refund_invoice). The invoice
+    # stays "paid" in the books; this says it was reversed. `refund_ref` is Stripe's refund id,
+    # "stripe-dashboard" for one made on Stripe's side, or "manual" for a bank transfer staff made.
+    refunded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    refund_ref: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
     order: Mapped["Order | None"] = relationship(back_populates="invoices")
     bank_transactions: Mapped[list["BankTransaction"]] = relationship(back_populates="matched_invoice")

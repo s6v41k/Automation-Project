@@ -18,6 +18,52 @@ const busyId = ref(null);
 const days = ref({}); // id -> number of days to add, per row
 const EXTEND_OPTIONS = [7, 30, 90, 365];
 
+// A customer's invoices, opened under their row. Refunding is a two-click action.
+const openId = ref(null);
+const invoices = ref([]);
+const loadingInvoices = ref(false);
+const confirmingRefund = ref(null);
+const refundNote = ref("");
+
+async function toggleInvoices(user) {
+  refundNote.value = "";
+  if (openId.value === user.id) {
+    openId.value = null;
+    return;
+  }
+  openId.value = user.id;
+  invoices.value = [];
+  loadingInvoices.value = true;
+  try {
+    invoices.value = await ops.fetchInvoices(user.id);
+  } catch (err) {
+    error.value = err.message ?? "Could not load the invoices.";
+  } finally {
+    loadingInvoices.value = false;
+  }
+}
+
+async function refund(user, invoice) {
+  if (confirmingRefund.value !== invoice.id) {
+    confirmingRefund.value = invoice.id;
+    setTimeout(() => confirmingRefund.value === invoice.id && (confirmingRefund.value = null), 4000);
+    return;
+  }
+  confirmingRefund.value = null;
+  await run(
+    user,
+    async () => {
+      const result = await ops.refundInvoice(invoice.id);
+      refundNote.value = result.note;
+      invoices.value = await ops.fetchInvoices(user.id);
+      await load(); // the account may have been switched off
+    },
+    `${invoice.invoice_number} refunded.`,
+  );
+}
+
+const STATUS_BADGE = { paid: "badge-ok", unpaid: "badge-warn", mismatched: "badge-warn", cancelled: "badge-muted", refunded: "badge-muted" };
+
 const from = computed(() => (ops.users.total === 0 ? 0 : offset.value + 1));
 const to = computed(() => Math.min(offset.value + PAGE, ops.users.total));
 
@@ -118,50 +164,82 @@ const toggle = (user) =>
             </tr>
           </template>
           <template v-else>
-            <tr v-for="u in ops.users.items" :key="u.id" class="row-in">
-              <td class="text-ink">
-                {{ u.email }}
-                <span v-if="u.is_staff" class="badge badge-warn ml-1">staff</span>
-                <span v-if="!u.email_verified" class="badge badge-muted ml-1">unverified</span>
-              </td>
-              <td class="capitalize">{{ u.product }}</td>
-              <td>
-                <span class="badge" :class="u.active ? 'badge-ok' : 'badge-muted'">{{ u.active ? "Active" : "Off" }}</span>
-              </td>
-              <td class="whitespace-nowrap font-mono text-xs">{{ u.end_date ?? "—" }}</td>
-              <td>
-                <div class="flex flex-wrap items-center justify-end gap-2">
-                  <label :for="`days-${u.id}`" class="sr-only">Days to add for {{ u.email }}</label>
-                  <select
-                    :id="`days-${u.id}`"
-                    :value="days[u.id] ?? 30"
-                    class="input !w-auto !py-1 text-xs"
-                    @change="days[u.id] = Number($event.target.value)"
-                  >
-                    <option v-for="d in EXTEND_OPTIONS" :key="d" :value="d">+{{ d }} days</option>
-                  </select>
-                  <button
-                    type="button"
-                    class="btn btn-primary btn-sm"
-                    :disabled="busyId === u.id"
-                    :aria-label="`Extend ${u.email}`"
-                    @click="extend(u)"
-                  >
-                    Extend
-                  </button>
-                  <button
-                    type="button"
-                    class="btn btn-sm"
-                    :class="u.active ? 'btn-danger' : 'btn-ghost'"
-                    :disabled="busyId === u.id"
-                    :aria-label="`${u.active ? 'Switch off' : 'Switch on'} ${u.email}`"
-                    @click="toggle(u)"
-                  >
-                    {{ u.active ? "Switch off" : "Switch on" }}
-                  </button>
-                </div>
-              </td>
-            </tr>
+            <template v-for="u in ops.users.items" :key="u.id">
+              <tr class="row-in">
+                <td class="text-ink">
+                  {{ u.email }}
+                  <span v-if="u.is_staff" class="badge badge-warn ml-1">staff</span>
+                  <span v-if="!u.email_verified" class="badge badge-muted ml-1">unverified</span>
+                </td>
+                <td class="capitalize">{{ u.product }}</td>
+                <td>
+                  <span class="badge" :class="u.active ? 'badge-ok' : 'badge-muted'">{{ u.active ? "Active" : "Off" }}</span>
+                </td>
+                <td class="whitespace-nowrap font-mono text-xs">{{ u.end_date ?? "—" }}</td>
+                <td>
+                  <div class="flex flex-wrap items-center justify-end gap-2">
+                    <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="openId === u.id" @click="toggleInvoices(u)">
+                      {{ openId === u.id ? "Hide orders" : "Orders" }}
+                    </button>
+                    <label :for="`days-${u.id}`" class="sr-only">Days to add for {{ u.email }}</label>
+                    <select
+                      :id="`days-${u.id}`"
+                      :value="days[u.id] ?? 30"
+                      class="input !w-auto !py-1 text-xs"
+                      @change="days[u.id] = Number($event.target.value)"
+                    >
+                      <option v-for="d in EXTEND_OPTIONS" :key="d" :value="d">+{{ d }} days</option>
+                    </select>
+                    <button
+                      type="button"
+                      class="btn btn-primary btn-sm"
+                      :disabled="busyId === u.id"
+                      :aria-label="`Extend ${u.email}`"
+                      @click="extend(u)"
+                    >
+                      Extend
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm"
+                      :class="u.active ? 'btn-danger' : 'btn-ghost'"
+                      :disabled="busyId === u.id"
+                      :aria-label="`${u.active ? 'Switch off' : 'Switch on'} ${u.email}`"
+                      @click="toggle(u)"
+                    >
+                      {{ u.active ? "Switch off" : "Switch on" }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr v-if="openId === u.id" class="row-in">
+                <td colspan="5" class="!bg-paper-deep/60">
+                  <div v-if="loadingInvoices" class="skeleton h-6 w-full" />
+                  <p v-else-if="invoices.length === 0" class="py-2 text-sm text-muted">No orders yet.</p>
+                  <ul v-else class="divide-y divide-rule">
+                    <li v-for="inv in invoices" :key="inv.id" class="flex flex-wrap items-center gap-x-5 gap-y-2 py-2.5 text-sm">
+                      <span class="font-mono text-xs text-ink">{{ inv.invoice_number }}</span>
+                      <span class="capitalize text-ink-soft">{{ inv.product }}</span>
+                      <span class="font-mono text-xs">€{{ inv.total.toFixed(2) }}</span>
+                      <span class="font-mono text-xs text-muted">{{ inv.invoice_date }}</span>
+                      <span class="badge" :class="STATUS_BADGE[inv.status]">{{ inv.status }}</span>
+                      <span v-if="inv.paid_by" class="font-mono text-xs text-muted">by {{ inv.paid_by }}</span>
+                      <button
+                        v-if="inv.can_refund"
+                        type="button"
+                        class="btn btn-sm ml-auto"
+                        :class="confirmingRefund === inv.id ? 'btn-danger' : 'btn-ghost'"
+                        :disabled="busyId === u.id"
+                        @click="refund(u, inv)"
+                      >
+                        {{ confirmingRefund === inv.id ? "Click again to refund" : "Refund" }}
+                      </button>
+                    </li>
+                  </ul>
+                  <p v-if="refundNote" role="status" class="notice notice-ok mt-2">{{ refundNote }}</p>
+                </td>
+              </tr>
+            </template>
             <tr v-if="ops.users.items.length === 0">
               <td class="py-6 text-center text-muted" colspan="5">No customer matches “{{ query }}”.</td>
             </tr>

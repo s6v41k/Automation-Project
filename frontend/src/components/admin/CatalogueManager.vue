@@ -171,6 +171,7 @@ const lessonAction = (fn) => async (...args) => {
                     :last="i === ops.lessonsByCourse[c.id].length - 1"
                     :busy="busy"
                     :save="lessonAction((body) => ops.updateLesson(c.id, lesson.id, body))"
+                    :upload="(file, seconds, onProgress) => ops.uploadLessonVideo(c.id, lesson.id, file, seconds, onProgress)"
                     @move="(dir) => run(() => ops.moveLesson(c.id, lesson.id, dir))"
                     @remove="run(() => ops.deleteLesson(c.id, lesson.id), 'Lesson deleted.')"
                   />
