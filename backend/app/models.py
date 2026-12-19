@@ -208,8 +208,26 @@ class Order(Base):
     # When the customer ticked "I agree to the Terms / request immediate access"
     # at checkout. NULL for historical orders.
     consent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # The promo code used at checkout and how much it took off the price (excl. VAT).
+    # `price` is already the discounted amount, which is what the invoice carries.
+    promo_code: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    discount_amount: Mapped[float | None] = mapped_column(Numeric(8, 2), nullable=True)
 
     invoices: Mapped[list["Invoice"]] = relationship(back_populates="order")
+
+
+class PromoCode(Base):
+    __tablename__ = "promo_codes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code: Mapped[str] = mapped_column(String(30), unique=True, nullable=False, index=True)
+    percent_off: Mapped[int] = mapped_column(Integer, nullable=False)
+    # NULL = unlimited uses / never expires
+    max_uses: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    used_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    expires_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive)
 
 
 class Invoice(Base):

@@ -84,7 +84,10 @@ async function cancel(order) {
         <tbody>
           <tr v-for="o in billing.orders" :key="o.id">
             <td class="whitespace-nowrap font-mono text-xs">{{ o.order_date }}</td>
-            <td class="capitalize text-ink">{{ o.product }}</td>
+            <td class="text-ink">
+              <span class="capitalize">{{ o.product }}</span>
+              <span v-if="o.promo_code" class="block font-mono text-xs text-muted">{{ o.promo_code }}</span>
+            </td>
             <td class="whitespace-nowrap font-mono text-xs">{{ o.invoice_number ?? "—" }}</td>
             <td class="whitespace-nowrap font-mono">{{ formatPrice(o.total ?? o.price) }}</td>
             <td>

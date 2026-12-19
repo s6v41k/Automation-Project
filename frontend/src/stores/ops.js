@@ -14,6 +14,7 @@ export const useOpsStore = defineStore("ops", {
     lessonsByCourse: {},
     // customers (search + page) and the audit log
     users: { items: [], total: 0 },
+    promos: [],
     audit: { items: [], total: 0 },
     // counts our own changes, so the audit log knows when to reload itself
     changes: 0,
@@ -96,6 +97,23 @@ export const useOpsStore = defineStore("ops", {
     async setUserActive(userId, active) {
       await this._post(`/internal/accounts/${userId}/${active ? "reactivate" : "deactivate"}`);
       this._replaceUser({ ...this.users.items.find((u) => u.id === userId), active });
+    },
+
+    // --- promo codes -------------------------------------------------------
+
+    async fetchPromos() {
+      this.promos = await this._get("/internal/promos");
+    },
+
+    async createPromo(body) {
+      const promo = await this._send("POST", "/internal/promos", body);
+      this.promos = [promo, ...this.promos];
+      return promo;
+    },
+
+    async setPromoActive(promoId, active) {
+      const promo = await this._send("PATCH", `/internal/promos/${promoId}`, { active });
+      this.promos = this.promos.map((p) => (p.id === promoId ? promo : p));
     },
 
     // --- audit log ---------------------------------------------------------

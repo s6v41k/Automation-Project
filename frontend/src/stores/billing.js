@@ -27,15 +27,20 @@ export const useBillingStore = defineStore("billing", {
 
     // `acceptTerms` is the checkout consent box; the server refuses the order
     // without it. Returns the new order so the page can show how to pay it.
-    async buy(product, acceptTerms) {
+    async buy(product, acceptTerms, promoCode = null) {
       const auth = useAuthStore();
       const order = await apiFetch("/orders", {
         method: "POST",
-        body: { product, accept_terms: acceptTerms },
+        body: { product, accept_terms: acceptTerms, promo_code: promoCode },
         token: auth.token,
       });
       await this.fetchMyOrders();
       return order;
+    },
+
+    // What a promo code does to a plan's price. Throws the server's reason if it can't be used.
+    checkPromo(code, product) {
+      return apiFetch("/promo/check", { method: "POST", body: { code, product } });
     },
 
     // The invoice as a PDF: { blob, filename }.

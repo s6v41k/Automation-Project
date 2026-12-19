@@ -19,6 +19,7 @@ from app.routers import (
     learn,
     orders,
     payments,
+    promos_admin,
     support,
     users_admin,
 )
@@ -53,6 +54,7 @@ app.include_router(learn.router)
 app.include_router(certificates.router)
 app.include_router(catalog_admin.router)
 app.include_router(users_admin.router)
+app.include_router(promos_admin.router)
 app.include_router(support.router)
 Instrumentator().instrument(app).expose(app)
 

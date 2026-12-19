@@ -45,6 +45,9 @@ def test_a_database_from_before_migrations_is_adopted_not_recreated(tmp_path):
         connection.execute(text("ALTER TABLE invoices DROP COLUMN stripe_session_id"))
         connection.execute(text("ALTER TABLE users DROP COLUMN is_staff"))
         connection.execute(text("DROP TABLE audit_log"))
+        connection.execute(text("DROP TABLE promo_codes"))
+        connection.execute(text("ALTER TABLE orders DROP COLUMN promo_code"))
+        connection.execute(text("ALTER TABLE orders DROP COLUMN discount_amount"))
         connection.execute(text("INSERT INTO courses (title, level, status) VALUES ('Kept', 'beginner', 'live')"))
     upgrade_database(engine)
     assert _version(engine) == _head()
@@ -52,7 +55,7 @@ def test_a_database_from_before_migrations_is_adopted_not_recreated(tmp_path):
         assert connection.execute(text("SELECT title FROM courses")).scalar() == "Kept"
     assert "stripe_session_id" in {c["name"] for c in inspect(engine).get_columns("invoices")}
     assert "is_staff" in {c["name"] for c in inspect(engine).get_columns("users")}
-    assert "audit_log" in inspect(engine).get_table_names()
+    assert {"audit_log", "promo_codes"} <= set(inspect(engine).get_table_names())
 
 
 def test_running_it_twice_changes_nothing(tmp_path):

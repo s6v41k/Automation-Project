@@ -154,6 +154,13 @@ endpoints — they don't duplicate any business logic.
   order can be cancelled. A payment matched to the invoice (by n8n, a human
   on the ops dashboard, or an AI client via MCP) activates the account and
   extends its `end_date`.
+- **Promo codes**: staff create percentage codes (1 to 90 %, optional use limit and expiry date) in the
+  dashboard's "Promo codes" section and can pause them (never delete). Customers type one in the order
+  review; `POST /promo/check` (rate limited) shows the new price and `POST /orders` accepts `promo_code`.
+  The server recomputes everything: the discount comes off the net price and VAT is worked out on what is
+  left, so the order, the invoice (PDF shows the discount line), the emails and the Stripe charge all agree.
+  A use is counted atomically when the order is placed and given back if it is cancelled unpaid. Codes with
+  100 % are not allowed (a free order has no payment to match).
 - **Card payments (Stripe, optional)**: set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`
   and unpaid orders get a "Pay by card" button. `POST /orders/{id}/checkout` opens a Stripe Checkout
   session for the invoice total (card details never touch our servers). Only Stripe's signed webhook

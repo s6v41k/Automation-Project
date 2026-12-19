@@ -139,12 +139,14 @@ def render_invoice_pdf(order: Order, invoice: Invoice) -> bytes:
     vat = float(invoice.vat_amount)
     total = round(net + vat, 2)
     rate = round(vat / net * 100) if net else 0
+    # With a promo code the plan line shows the list price and the discount comes off below it.
+    discount = float(order.discount_amount) if order.promo_code and order.discount_amount else 0.0
 
     y -= 9 * mm
     pdf.setFillColor(INK)
     pdf.setFont("Helvetica-Bold", 11)
     pdf.drawString(LEFT, y, _text(f"LoopCasts {order.product.capitalize()} plan"))
-    pdf.drawRightString(RIGHT, y, _money(net))
+    pdf.drawRightString(RIGHT, y, _money(round(net + discount, 2)))
     pdf.setFont("Helvetica", 9)
     pdf.setFillColor(MUTED)
     pdf.drawString(LEFT, y - 4.8 * mm, _text(f"Access to all courses \u00b7 {_period(order.product)}"))
@@ -154,7 +156,10 @@ def render_invoice_pdf(order: Order, invoice: Invoice) -> bytes:
     # --- totals ----------------------------------------------------------------
     y -= 22 * mm
     label_x = RIGHT - 60 * mm
-    for label, value in (("Subtotal", _money(net)), (f"VAT {rate}%", _money(vat))):
+    rows = [("Subtotal", _money(net)), (f"VAT {rate}%", _money(vat))]
+    if discount:
+        rows.insert(0, (_text(f"Promo {order.promo_code}"), f"- {_money(discount)}"))
+    for label, value in rows:
         pdf.setFont("Helvetica", 10)
         pdf.setFillColor(MUTED)
         pdf.drawString(label_x, y, label)

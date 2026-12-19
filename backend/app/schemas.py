@@ -1,6 +1,6 @@
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict, EmailStr, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.security import validate_password_policy
 
@@ -129,6 +129,7 @@ class CreateOrderRequest(BaseModel):
     # Policy for what that means for the 14-day withdrawal right. Required
     # (no default) for the same reason as RegisterRequest.accept_terms.
     accept_terms: bool
+    promo_code: str | None = Field(default=None, max_length=30)
 
     @field_validator("accept_terms")
     @classmethod
@@ -136,6 +137,20 @@ class CreateOrderRequest(BaseModel):
         if v is not True:
             raise ValueError("You must accept the Terms of Service to place an order")
         return v
+
+
+class PromoCheckRequest(BaseModel):
+    code: str = Field(max_length=30)
+    product: str
+
+
+class PromoCheckOut(BaseModel):
+    code: str
+    percent_off: int
+    discount: float
+    price: float  # excl. VAT, after the discount
+    vat_amount: float
+    total: float
 
 
 class OrderOut(BaseModel):
@@ -149,6 +164,8 @@ class OrderOut(BaseModel):
     order_date: date
     invoice_number: str | None = None
     invoice_status: str | None = None
+    promo_code: str | None = None
+    discount_amount: float | None = None
 
 
 class CourseOut(BaseModel):

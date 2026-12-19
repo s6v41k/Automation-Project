@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { useBillingStore } from "../../stores/billing";
 import { useToastStore } from "../../stores/toast";
@@ -25,11 +25,19 @@ const placed = ref(null);
 const placedCheck = ref(null);
 const downloadingInvoice = ref(false);
 const payingByCard = ref(false);
+// Promo code: what the customer typed, and what the server says it is worth.
+const promoInput = ref("");
+const promo = ref(null);
+const promoError = ref(null);
+const checkingPromo = ref(false);
+// The numbers shown in the review: the plan's own, or the discounted ones once a code is applied.
+const pricing = computed(() => (promo.value ? promo.value : selected.value));
 const invoiceError = ref(null);
 const { el: formEl, shake } = useShake();
 
 function select(plan) {
   selected.value = plan;
+  removePromo();
   acceptTerms.value = false;
   error.value = null;
   placed.value = null;
@@ -37,11 +45,31 @@ function select(plan) {
   nextTick(() => document.getElementById("order-review")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
 }
 
+async function applyPromo() {
+  promoError.value = null;
+  if (!promoInput.value.trim()) return;
+  checkingPromo.value = true;
+  try {
+    promo.value = await billing.checkPromo(promoInput.value, selected.value.product);
+  } catch (err) {
+    promo.value = null;
+    promoError.value = err instanceof ApiError ? err.message : "Could not check the code. Please try again.";
+  } finally {
+    checkingPromo.value = false;
+  }
+}
+
+function removePromo() {
+  promo.value = null;
+  promoInput.value = "";
+  promoError.value = null;
+}
+
 async function placeOrder() {
   error.value = null;
   placing.value = true;
   try {
-    placed.value = await billing.buy(selected.value.product, acceptTerms.value);
+    placed.value = await billing.buy(selected.value.product, acceptTerms.value, promo.value?.code ?? null);
     selected.value = null;
     await nextTick();
     if (placedCheck.value) confettiBurst(placedCheck.value);
@@ -155,15 +183,42 @@ async function copyReference() {
             <dt class="text-muted">Price excl. VAT</dt>
             <dd class="font-mono text-ink">{{ formatPrice(selected.price) }}</dd>
           </div>
+          <Transition name="step">
+            <div v-if="promo" class="flex justify-between text-success">
+              <dt>Promo {{ promo.code }} (−{{ promo.percent_off }}%)</dt>
+              <dd class="font-mono">−{{ formatPrice(promo.discount) }}</dd>
+            </div>
+          </Transition>
           <div class="flex justify-between">
             <dt class="text-muted">VAT</dt>
-            <dd class="font-mono text-ink">{{ formatPrice(selected.vat_amount) }}</dd>
+            <dd class="font-mono text-ink">{{ formatPrice(pricing.vat_amount) }}</dd>
           </div>
           <div class="flex justify-between border-t border-rule pt-2 text-base font-semibold">
             <dt class="text-ink">Total to pay</dt>
-            <dd class="font-mono text-accent">{{ formatPrice(selected.total) }}</dd>
+            <dd class="font-mono text-accent">{{ formatPrice(pricing.total) }}</dd>
           </div>
         </dl>
+
+        <div class="mt-5">
+          <label for="promo-code" class="label">Promo code <span class="font-normal text-muted">(optional)</span></label>
+          <div class="mt-1 flex max-w-xs gap-2">
+            <input
+              id="promo-code"
+              v-model="promoInput"
+              class="input font-mono uppercase"
+              maxlength="30"
+              autocomplete="off"
+              :disabled="Boolean(promo)"
+              @keydown.enter.prevent="applyPromo"
+            />
+            <button v-if="!promo" type="button" class="btn btn-ghost" :disabled="checkingPromo || !promoInput.trim()" @click="applyPromo">
+              {{ checkingPromo ? "Checking…" : "Apply" }}
+            </button>
+            <button v-else type="button" class="btn btn-ghost" @click="removePromo">Remove</button>
+          </div>
+          <p v-if="promoError" role="alert" class="msg-error mt-2">{{ promoError }}</p>
+          <p v-else-if="promo" role="status" class="hint mt-2 text-success">Code applied: {{ promo.percent_off }}% off.</p>
+        </div>
 
         <ul class="mt-5 list-disc space-y-1 pl-5 text-sm text-ink-soft marker:text-accent">
           <li v-if="billing.paymentInfo?.card_enabled">You'll get an invoice by email and pay it by card or bank transfer.</li>
