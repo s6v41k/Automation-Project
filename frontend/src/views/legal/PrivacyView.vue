@@ -125,7 +125,7 @@ import { COMPANY } from "../../config/company";
           </td>
           <td>To show other visitors what customers think of a course</td>
           <td>Consent (you choose to write one)</td>
-          <td>Until you remove the review or delete your account. Reviews are public while they exist</td>
+          <td>Until you remove the review or delete your account. Reviews are public while they exist. If you report someone else's review, we keep your report (not shown to them) until staff have handled it or you delete your account</td>
         </tr>
         <tr>
           <td>

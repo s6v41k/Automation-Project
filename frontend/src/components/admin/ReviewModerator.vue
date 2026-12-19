@@ -15,6 +15,7 @@ const first = ref(true);
 const loadingMore = ref(false);
 const error = ref("");
 const confirming = ref(null);
+const reportedOnly = ref(false);
 
 const hasMore = computed(() => ops.reviews.items.length < ops.reviews.total);
 
@@ -22,7 +23,7 @@ async function load(offset = 0) {
   error.value = "";
   loadingMore.value = offset > 0;
   try {
-    await ops.fetchReviews(offset);
+    await ops.fetchReviews(offset, reportedOnly.value);
   } catch (err) {
     error.value = err.message ?? "Could not load the reviews.";
   } finally {
@@ -32,6 +33,21 @@ async function load(offset = 0) {
 }
 
 onMounted(() => load());
+
+function show(onlyReported) {
+  reportedOnly.value = onlyReported;
+  load();
+}
+
+async function keep(review) {
+  try {
+    await ops.dismissReports(review.id);
+    toasts.success("Reports cleared. The review stays.");
+    await load();
+  } catch (err) {
+    error.value = err.message ?? "That didn't work.";
+  }
+}
 
 async function remove(review) {
   if (confirming.value !== review.id) {
@@ -43,6 +59,7 @@ async function remove(review) {
   try {
     await ops.removeReview(review.id);
     toasts.success("Review removed.");
+    await load();
   } catch (err) {
     error.value = err.message ?? "That didn't work.";
   }
@@ -56,7 +73,23 @@ async function remove(review) {
       Reviews
       <span class="ml-1 font-mono text-sm font-normal text-muted">({{ ops.reviews.total }})</span>
     </h2>
-    <p class="mt-1 text-sm text-ink-soft">Reviews are public as soon as they're written. Remove spam or abuse here; the removal is logged.</p>
+    <p class="mt-1 text-sm text-ink-soft">Reviews are public as soon as they're written. Customers can report one; remove spam or abuse here, or keep a review and clear its reports. Both are logged.</p>
+
+    <div class="mt-4 flex gap-2" role="group" aria-label="Which reviews to show">
+      <button
+        v-for="tab in [{ only: false, label: 'All' }, { only: true, label: `Reported (${ops.reviews.reported})` }]"
+        :key="String(tab.only)"
+        type="button"
+        :aria-pressed="reportedOnly === tab.only"
+        :class="[
+          'rounded-full border px-3.5 py-1.5 font-mono text-xs font-medium uppercase tracking-wider transition',
+          reportedOnly === tab.only ? 'border-accent bg-accent/15 text-accent' : 'border-rule-strong text-ink-soft hover:border-accent/70 hover:text-ink',
+        ]"
+        @click="show(tab.only)"
+      >
+        {{ tab.label }}
+      </button>
+    </div>
 
     <p v-if="error" role="alert" class="notice notice-bad mt-4">{{ error }}</p>
 
@@ -84,15 +117,21 @@ async function remove(review) {
               <td class="text-xs">{{ r.course_title }}</td>
               <td><StarRating :model-value="r.rating" /></td>
               <td class="text-xs">{{ r.author }}</td>
-              <td class="max-w-xs text-xs">{{ r.text ?? "—" }}</td>
-              <td class="text-right">
+              <td class="max-w-xs text-xs">
+                {{ r.text ?? "—" }}
+                <span v-if="r.reports" class="badge badge-warn mt-1 block w-fit font-mono">
+                  {{ r.reports }} {{ r.reports === 1 ? "report" : "reports" }}: {{ r.reasons.join(", ").replaceAll("_", " ") }}
+                </span>
+              </td>
+              <td class="space-x-2 whitespace-nowrap text-right">
+                <button v-if="r.reports" type="button" class="btn btn-ghost btn-sm" @click="keep(r)">Keep</button>
                 <button type="button" class="btn btn-sm" :class="confirming === r.id ? 'btn-danger' : 'btn-ghost'" @click="remove(r)">
                   {{ confirming === r.id ? "Click again to remove" : "Remove" }}
                 </button>
               </td>
             </tr>
             <tr v-if="ops.reviews.items.length === 0">
-              <td class="py-6 text-center text-muted" colspan="6">No reviews yet.</td>
+              <td class="py-6 text-center text-muted" colspan="6">{{ reportedOnly ? 'Nothing has been reported.' : 'No reviews yet.' }}</td>
             </tr>
           </template>
         </tbody>

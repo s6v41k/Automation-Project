@@ -15,6 +15,7 @@ from app.models import (
     LessonProgress,
     Order,
     Review,
+    ReviewReport,
     SupportTicket,
     TeamInvite,
     User,
@@ -191,6 +192,10 @@ def delete_my_account(
     db.query(AuthToken).filter(AuthToken.user_id == user.id).delete()
     db.query(LessonProgress).filter(LessonProgress.user_id == user.id).delete()
     db.query(Certificate).filter(Certificate.user_id == user.id).delete()
+    # reports they made, and reports about their own reviews, go with them
+    db.query(ReviewReport).filter(ReviewReport.user_id == user.id).delete()
+    own = db.query(Review.id).filter(Review.user_id == user.id)
+    db.query(ReviewReport).filter(ReviewReport.review_id.in_(own)).delete(synchronize_session=False)
     db.query(Review).filter(Review.user_id == user.id).delete()
     _tickets_of(db, user).delete(synchronize_session=False)
     db.query(Order).filter(Order.user_id == user.id).update({"user_id": None})

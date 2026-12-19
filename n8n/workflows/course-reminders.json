@@ -1,0 +1,172 @@
+{
+  "id": "course-reminders-loopcasts",
+  "name": "LoopCasts – Course Reminders",
+  "nodes": [
+    {
+      "id": "reminders-schedule",
+      "name": "Daily Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "called-manually",
+      "name": "Run Now",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        460
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "send-continue-reminders",
+      "name": "Send Continue Reminders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        280,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "parameters": {
+        "method": "POST",
+        "url": "http://api:8000/internal/reminders/continue",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "cred-internal-api-key",
+          "name": "LoopCasts Internal API Key"
+        }
+      }
+    },
+    {
+      "id": "if-anything-happened",
+      "name": "If - Anyone Reminded",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-sent-or-failed",
+              "leftValue": "={{ $json.sent + $json.failed }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "email-admin-summary",
+      "name": "Email - Admin Summary",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        840,
+        280
+      ],
+      "parameters": {
+        "fromEmail": "automation@loopcasts.example",
+        "toEmail": "admin@loopcasts.example",
+        "subject": "=Course reminders: {{ $json.sent }} sent{{ $json.failed ? ', ' + $json.failed + ' failed' : '' }}",
+        "emailFormat": "text",
+        "text": "=The daily course-reminder run emailed {{ $json.sent }} customer(s) who stopped partway through a course.\n{{ $json.failed ? $json.failed + ' could not be sent (mail server problem); they are retried on the next run.\\n' : '' }}\nWho:\n{{ $json.items.map(i => '- ' + i.email + ': ' + i.course_title + ' (' + i.completed + '/' + i.total + ')').join('\\n') }}\n\nThe run is in the audit log on the ops dashboard.",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": {
+          "id": "cred-smtp-mailpit",
+          "name": "Mailpit SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily Schedule": {
+      "main": [
+        [
+          {
+            "node": "Send Continue Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Continue Reminders": {
+      "main": [
+        [
+          {
+            "node": "If - Anyone Reminded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - Anyone Reminded": {
+      "main": [
+        [
+          {
+            "node": "Email - Admin Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Run Now": {
+      "main": [
+        [
+          {
+            "node": "Send Continue Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "errorWorkflow": "error-workflow-loopcasts"
+  }
+}

@@ -47,6 +47,7 @@ def test_a_database_from_before_migrations_is_adopted_not_recreated(tmp_path):
         connection.execute(text("DROP TABLE audit_log"))
         connection.execute(text("DROP TABLE promo_codes"))
         connection.execute(text("DROP TABLE team_invites"))
+        connection.execute(text("DROP TABLE review_reports"))
         connection.execute(text("DROP TABLE reviews"))
         connection.execute(text("ALTER TABLE users DROP COLUMN nudged_at"))
         connection.execute(text("ALTER TABLE users DROP COLUMN team_owner_id"))
@@ -60,7 +61,7 @@ def test_a_database_from_before_migrations_is_adopted_not_recreated(tmp_path):
     assert "stripe_session_id" in {c["name"] for c in inspect(engine).get_columns("invoices")}
     assert "nudged_at" in {c["name"] for c in inspect(engine).get_columns("users")}
     assert "is_staff" in {c["name"] for c in inspect(engine).get_columns("users")}
-    assert {"audit_log", "promo_codes", "team_invites", "reviews"} <= set(inspect(engine).get_table_names())
+    assert {"audit_log", "promo_codes", "team_invites", "reviews", "review_reports"} <= set(inspect(engine).get_table_names())
 
 
 def test_running_it_twice_changes_nothing(tmp_path):

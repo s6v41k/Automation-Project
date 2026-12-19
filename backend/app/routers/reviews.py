@@ -1,6 +1,7 @@
 """Reviews of a course: public to read, written by customers who have started it."""
 
 from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field, field_validator
@@ -9,13 +10,23 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user
-from app.models import Course, CourseStatus, Lesson, LessonProgress, Review, User, utcnow_naive
+from app.models import (
+    Course,
+    CourseStatus,
+    Lesson,
+    LessonProgress,
+    Review,
+    ReviewReport,
+    User,
+    utcnow_naive,
+)
 from app.rate_limit import check_rate_limit
 from app.reviews import rating_stats
 
 router = APIRouter()
 
 RATE_LIMIT_REVIEW = (10, 60 * 60)  # writes per customer per hour
+RATE_LIMIT_REPORT = (20, 60 * 60)  # reports per customer per hour
 MAX_TEXT = 1000
 
 
@@ -145,6 +156,29 @@ def delete_review(course_id: int, user: User = Depends(get_current_user), db: Se
     review = db.query(Review).filter(Review.user_id == user.id, Review.course_id == course_id).first()
     if not review:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="You haven't reviewed this course")
+    db.query(ReviewReport).filter(ReviewReport.review_id == review.id).delete()
     db.delete(review)
     db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+class ReportIn(BaseModel):
+    reason: Literal["spam", "abuse", "off_topic", "other"]
+
+
+@router.post("/reviews/{review_id}/report", status_code=status.HTTP_204_NO_CONTENT)
+def report_review(
+    review_id: int, payload: ReportIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    """Flag a review for staff. Reporting the same review twice is harmless; your own can't be reported."""
+    check_rate_limit(f"review-report:{user.id}", *RATE_LIMIT_REPORT)
+    review = db.get(Review, review_id)
+    if not review:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found")
+    if review.user_id == user.id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="That's your own review")
+    already = db.query(ReviewReport.id).filter(ReviewReport.user_id == user.id, ReviewReport.review_id == review_id).first()
+    if not already:
+        db.add(ReviewReport(user_id=user.id, review_id=review_id, reason=payload.reason))
+        db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

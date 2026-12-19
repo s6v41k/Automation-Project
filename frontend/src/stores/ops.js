@@ -16,7 +16,7 @@ export const useOpsStore = defineStore("ops", {
     users: { items: [], total: 0 },
     promos: [],
     audit: { items: [], total: 0 },
-    reviews: { items: [], total: 0 },
+    reviews: { items: [], total: 0, reported: 0 },
     // counts our own changes, so the audit log knows when to reload itself
     changes: 0,
     loading: false,
@@ -126,14 +126,18 @@ export const useOpsStore = defineStore("ops", {
 
     // --- reviews -----------------------------------------------------------
 
-    async fetchReviews(offset = 0, limit = 10) {
-      const page = await this._get(`/internal/reviews?limit=${limit}&offset=${offset}`);
-      this.reviews = offset === 0 ? page : { total: page.total, items: [...this.reviews.items, ...page.items] };
+    async fetchReviews(offset = 0, reportedOnly = false, limit = 10) {
+      const page = await this._get(`/internal/reviews?limit=${limit}&offset=${offset}&reported_only=${reportedOnly}`);
+      this.reviews = offset === 0 ? page : { ...page, items: [...this.reviews.items, ...page.items] };
     },
 
     async removeReview(reviewId) {
       await this._send("DELETE", `/internal/reviews/${reviewId}`);
-      this.reviews = { total: this.reviews.total - 1, items: this.reviews.items.filter((r) => r.id !== reviewId) };
+    },
+
+    // keep the review, clear the reports about it
+    async dismissReports(reviewId) {
+      await this._send("POST", `/internal/reviews/${reviewId}/dismiss-reports`);
     },
 
     // --- audit log ---------------------------------------------------------

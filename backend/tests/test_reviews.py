@@ -1,5 +1,5 @@
 from app.lessons import ensure_lessons
-from app.models import Course, CourseStatus, Lesson, LessonProgress, Review
+from app.models import Course, CourseStatus, Lesson, LessonProgress, Review, ReviewReport
 
 
 def _course(db_session, title="Webhooks", status=CourseStatus.live):
@@ -193,3 +193,93 @@ def test_moderation_is_closed_to_the_public_and_to_customers(client, logged_in_u
     _, headers = logged_in_user()
     assert client.get("/internal/reviews").status_code == 401
     assert client.get("/internal/reviews", headers=headers).status_code == 403
+
+
+# --- reports ----------------------------------------------------------------
+
+
+def _someone_elses_review(db_session, make_user, course, email="other@example.com"):
+    author = make_user(email=email)
+    review = Review(user_id=author.id, course_id=course.id, rating=1, author="Other", text="rubbish")
+    db_session.add(review)
+    db_session.commit()
+    return author, review
+
+
+def _report(client, headers, review, reason="spam"):
+    return client.post(f"/reviews/{review.id}/report", json={"reason": reason}, headers=headers)
+
+
+def test_a_customer_can_report_a_review_once(client, db_session, logged_in_user, make_user):
+    course = _course(db_session)
+    _, review = _someone_elses_review(db_session, make_user, course)
+    _, headers = logged_in_user()
+    assert _report(client, headers, review).status_code == 204
+    assert _report(client, headers, review, "abuse").status_code == 204  # again: harmless, not counted twice
+    assert db_session.query(ReviewReport).count() == 1
+
+
+def test_reporting_needs_login_a_real_review_and_a_known_reason(client, db_session, logged_in_user, make_user):
+    course = _course(db_session)
+    _, review = _someone_elses_review(db_session, make_user, course)
+    _, headers = logged_in_user()
+    assert client.post(f"/reviews/{review.id}/report", json={"reason": "spam"}).status_code in (401, 403)
+    assert client.post("/reviews/9999/report", json={"reason": "spam"}, headers=headers).status_code == 404
+    assert _report(client, headers, review, "because").status_code == 422
+    assert db_session.query(ReviewReport).count() == 0
+
+
+def test_you_cannot_report_your_own_review(client, db_session, logged_in_user):
+    user, headers = logged_in_user()
+    course = _course(db_session)
+    _start(db_session, user, course)
+    mine = client.put(f"/courses/{course.id}/review", json={"rating": 5, "author": "Sam"}, headers=headers).json()
+    assert client.post(f"/reviews/{mine['id']}/report", json={"reason": "spam"}, headers=headers).status_code == 400
+
+
+def test_staff_see_reports_and_can_filter_dismiss_or_remove(client, db_session, make_user, logged_in_user, internal_headers):
+    from app.models import AuditEntry
+
+    course = _course(db_session)
+    _, flagged = _someone_elses_review(db_session, make_user, course, "a@example.com")
+    _someone_elses_review(db_session, make_user, course, "b@example.com")
+    for index, reason in enumerate(("spam", "abuse")):
+        _, headers = logged_in_user(email=f"reporter{index}@example.com")
+        _report(client, headers, flagged, reason)
+    page = client.get("/internal/reviews", headers=internal_headers).json()
+    assert page["total"] == 2 and page["reported"] == 1
+    only = client.get("/internal/reviews?reported_only=true", headers=internal_headers).json()
+    assert only["total"] == 1 and only["items"][0]["reports"] == 2 and only["items"][0]["reasons"] == ["abuse", "spam"]
+
+    assert client.post(f"/internal/reviews/{flagged.id}/dismiss-reports", headers=internal_headers).status_code == 204
+    assert client.get("/internal/reviews", headers=internal_headers).json()["reported"] == 0
+    assert db_session.query(Review).count() == 2  # still there
+    assert db_session.query(AuditEntry).filter(AuditEntry.action == "review.dismiss_reports").count() == 1
+
+    _, headers = logged_in_user(email="late@example.com")
+    _report(client, headers, flagged)
+    assert client.delete(f"/internal/reviews/{flagged.id}", headers=internal_headers).status_code == 204
+    assert db_session.query(ReviewReport).count() == 0  # went with the review
+    assert client.post("/internal/reviews/9999/dismiss-reports", headers=internal_headers).status_code == 404
+
+
+def test_deleting_accounts_cleans_up_reports(client, db_session, logged_in_user, make_user):
+    course = _course(db_session)
+    _, other_review = _someone_elses_review(db_session, make_user, course)
+    _reporter, reporter_headers = logged_in_user(email="reporter@example.com")
+    _report(client, reporter_headers, other_review)
+    # the person who reported leaves: their report goes, the review stays
+    assert client.post("/me/delete", json={"password": "correct-password"}, headers=reporter_headers).status_code == 200
+    assert db_session.query(ReviewReport).count() == 0 and db_session.query(Review).count() == 1
+
+    # an author leaves: their review and the reports about it go
+    author, author_headers = logged_in_user(email="author@example.com")
+    _start(db_session, author, course)
+    mine = client.put(f"/courses/{course.id}/review", json={"rating": 2, "author": "Au"}, headers=author_headers).json()
+    _, flagger_headers = logged_in_user(email="flagger@example.com")
+    client.post(f"/reviews/{mine['id']}/report", json={"reason": "spam"}, headers=flagger_headers)
+    db_session.commit()
+    assert db_session.query(ReviewReport).count() == 1
+    assert client.post("/me/delete", json={"password": "correct-password"}, headers=author_headers).status_code == 200
+    db_session.expire_all()
+    assert db_session.query(ReviewReport).count() == 0 and db_session.query(Review).count() == 1

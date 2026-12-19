@@ -99,6 +99,19 @@ class Review(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive)
 
 
+class ReviewReport(Base):
+    """A customer flagging someone else's review for staff to look at. One per reporter per review."""
+
+    __tablename__ = "review_reports"
+    __table_args__ = (UniqueConstraint("user_id", "review_id", name="uq_report_user_review"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    review_id: Mapped[int] = mapped_column(ForeignKey("reviews.id"), nullable=False, index=True)
+    reason: Mapped[str] = mapped_column(String(20), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow_naive)
+
+
 class TeamInvite(Base):
     """A colleague invited to a team licence who hasn't joined yet. Holds a seat until it
     is accepted, cancelled or expires."""

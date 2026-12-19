@@ -27,6 +27,8 @@ const form = ref({ rating: 0, author: "", text: "" });
 const saving = ref(false);
 const formError = ref("");
 const confirmingRemove = ref(false);
+const reporting = ref(null); // id of the review whose reason picker is open
+const reported = ref(new Set()); // ids reported in this visit
 const bars = ref(false); // flips on after load so the bars grow in
 
 const hasMore = computed(() => data.value && data.value.items.length < data.value.count);
@@ -94,6 +96,25 @@ async function save() {
     formError.value = err instanceof ApiError ? err.message : "Could not save your review.";
   } finally {
     saving.value = false;
+  }
+}
+
+const REASONS = [
+  { value: "spam", label: "Spam" },
+  { value: "abuse", label: "Abusive" },
+  { value: "off_topic", label: "Off topic" },
+  { value: "other", label: "Other" },
+];
+
+async function report(review, reason) {
+  try {
+    await apiFetch(`/reviews/${review.id}/report`, { method: "POST", token: auth.token, body: { reason } });
+    reported.value = new Set([...reported.value, review.id]);
+    reporting.value = null;
+    toasts.success("Thanks, a member of staff will take a look.");
+  } catch (err) {
+    formError.value = err instanceof ApiError ? err.message : "Could not send your report.";
+    reporting.value = null;
   }
 }
 
@@ -218,6 +239,27 @@ async function remove() {
             <time class="font-mono text-xs text-muted" :datetime="r.created_at">{{ formatDay(r.created_at) }}</time>
           </div>
           <p v-if="r.text" class="mt-3 whitespace-pre-line text-sm text-ink-soft">{{ r.text }}</p>
+          <div v-if="auth.isAuthenticated && r.id !== mine?.review?.id" class="mt-3 text-right text-xs">
+            <Transition name="swap" mode="out-in">
+              <span v-if="reported.has(r.id)" key="done" class="text-muted">Reported</span>
+              <span v-else-if="reporting === r.id" key="pick" class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                <span class="text-muted">Why?</span>
+                <button
+                  v-for="reason in REASONS"
+                  :key="reason.value"
+                  type="button"
+                  class="rounded-full border border-rule-strong px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-ink-soft transition hover:border-accent hover:text-ink"
+                  @click="report(r, reason.value)"
+                >
+                  {{ reason.label }}
+                </button>
+                <button type="button" class="px-1 text-muted hover:text-ink" aria-label="Cancel report" @click="reporting = null">×</button>
+              </span>
+              <button v-else key="link" type="button" class="text-muted underline-offset-2 hover:text-ink hover:underline" @click="reporting = r.id">
+                Report
+              </button>
+            </Transition>
+          </div>
         </li>
       </ul>
       <p v-else-if="data.count === 0" class="mt-4 text-sm text-muted">Be the first to review this course.</p>

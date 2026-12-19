@@ -237,6 +237,10 @@ endpoints — they don't duplicate any business logic.
    workflow and emails a human an Approve/Decline button
    (`sendAndWait`) before matching.
 
+`n8n/workflows/course-reminders.json` is a small second workflow: every day at 10:00 it calls
+`POST /internal/reminders/continue` (the "carry on with your course" emails) and, if anyone was
+emailed, sends the admin a summary. Import and publish it like the others (`course-reminders-loopcasts`).
+
 `n8n/workflows/error-workflow.json` emails an admin if the main workflow
 fails (wired up via the workflow's `errorWorkflow` setting).
 
