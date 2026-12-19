@@ -37,13 +37,33 @@ def activate_user_from_paid_invoice(db: Session, invoice: Invoice) -> None:
     sync_members(db, user)
 
 
-def refund_invoice(db: Session, invoice: Invoice, ref: str) -> str:
+def invoice_total(invoice: Invoice) -> float:
+    return round(float(invoice.amount) + float(invoice.vat_amount), 2)
+
+
+def refund_options(invoice: Invoice) -> dict:
+    """What a refund of this paid invoice could be: the whole total, or (for a plan with a period)
+    the total minus the share of the period already used, counting from the order date, today included.
+    `proportional` is None when there is nothing proportional to give (no period, or fully used)."""
+    total = invoice_total(invoice)
+    period = PRODUCT_RENEWAL_DAYS.get(invoice.order.product) if invoice.order else None
+    used = None
+    proportional = None
+    if period and invoice.order:
+        used = min(period, max(0, (date.today() - invoice.order.order_date).days + 1))
+        amount = round(total * (period - used) / period, 2)
+        proportional = amount if amount > 0 else None
+    return {"full": total, "proportional": proportional, "used_days": used, "period_days": period}
+
+
+def refund_invoice(db: Session, invoice: Invoice, ref: str, amount: float | None = None) -> str:
     """Record that a paid invoice was refunded in full and take back what it gave: the days its
     plan added to the customer's end date (a longer plan bought separately keeps its own time).
     If that leaves them with no time, the account is switched off. Colleagues on a team licence
     keep their own end dates. The caller commits. Returns a short note for the audit log."""
     invoice.refunded_at = utcnow_naive()
     invoice.refund_ref = ref
+    invoice.refund_amount = invoice_total(invoice) if amount is None else amount
     if not invoice.order or not invoice.order.user_id:
         return "no account to change"
     user = db.get(User, invoice.order.user_id)

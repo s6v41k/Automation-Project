@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.billing import refund_invoice, settle_invoice
 from app.config import FRONTEND_URL, PAYMENT_CURRENCY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET
+from app.credit_note_pdf import render_credit_note_pdf
 from app.database import get_db
 from app.deps import get_current_user
 from app.email import send_refund_email, send_safely
@@ -167,4 +168,9 @@ def _tell_customer(invoice: Invoice, by_card: bool) -> None:
     to = invoice.order.email if invoice.order else None
     if to:
         total = float(invoice.amount) + float(invoice.vat_amount)
-        send_safely(send_refund_email, to, invoice.invoice_number, total, by_card)
+        try:
+            note = render_credit_note_pdf(invoice.order, invoice)
+        except Exception:
+            logger.exception("Could not render the credit note for %s", invoice.invoice_number)
+            note = None
+        send_safely(send_refund_email, to, invoice.invoice_number, total, by_card, note)

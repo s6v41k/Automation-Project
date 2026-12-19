@@ -333,6 +333,8 @@ class Invoice(Base):
     # "stripe-dashboard" for one made on Stripe's side, or "manual" for a bank transfer staff made.
     refunded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     refund_ref: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # What went back, VAT included. NULL on a refund means the whole invoice total.
+    refund_amount: Mapped[float | None] = mapped_column(Numeric(8, 2), nullable=True)
 
     order: Mapped["Order | None"] = relationship(back_populates="invoices")
     bank_transactions: Mapped[list["BankTransaction"]] = relationship(back_populates="matched_invoice")

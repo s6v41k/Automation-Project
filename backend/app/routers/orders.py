@@ -13,6 +13,7 @@ from app.config import (
     TEAM_SEATS,
     VAT_RATE,
 )
+from app.credit_note_pdf import credit_note_number, render_credit_note_pdf
 from app.database import get_db
 from app.deps import get_current_user
 from app.email import send_order_confirmation_email, send_safely
@@ -197,6 +198,22 @@ def download_invoice(order_id: int, user: User = Depends(get_current_user), db: 
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'attachment; filename="invoice-{invoice.invoice_number}.pdf"',
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@router.get("/orders/{order_id}/credit-note.pdf")
+def download_credit_note(order_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    order = db.query(Order).filter(Order.id == order_id, Order.user_id == user.id).first()
+    invoice = order.invoices[0] if order and order.invoices else None
+    if not invoice or invoice.refunded_at is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No credit note for this order")
+    return Response(
+        content=render_credit_note_pdf(order, invoice),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="credit-note-{credit_note_number(invoice)}.pdf"',
             "Cache-Control": "private, no-store",
         },
     )

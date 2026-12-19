@@ -123,10 +123,9 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
 16. **"Carry on with your course" emails:** sent under the same reminder-email switch and one-click unsubscribe as
     renewal reminders (Privacy §6, Terms §5), at most one per 21 days. They are marketing-adjacent: if a lawyer
     wants explicit opt-in for them, split the switch in two (`users.email_reminders` currently covers both).
-17. **Refunds:** the refund email and the "Refunded" status are the only customer-facing record; there is no credit
-    note, which a real Belgian business has to issue for a refunded invoice (add one before launch). The Refund Policy also promises
-    proportional refunds after access has started, but the dashboard only does full ones: a proportional refund is a
-    partial refund made on Stripe's dashboard (the site changes nothing) or a manual bank transfer, followed by
-    adjusting the plan with "Extend"/"Switch off". Review reports
-    are kept until staff handle them or the reporter's account is deleted (Privacy §2).
+17. **Refunds:** every refund gets a credit note numbered after its invoice (`CN-<invoice number>`), as Belgian
+    VAT rules want, but the numbering is not a gapless sequence of its own: check with your accountant. The
+    proportional refund counts used days from the order date; the Refund Policy says "from when access started", which is
+    the same unless payment was matched late. A refund takes the paid days back immediately. Review reports are kept
+    until staff handle them or the reporter's account is deleted (Privacy §2).
 18. **Uploaded videos** are stored unencrypted on the API's disk or volume and are not in the database backups.

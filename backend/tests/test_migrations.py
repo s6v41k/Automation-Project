@@ -53,7 +53,7 @@ def test_a_database_from_before_migrations_is_adopted_not_recreated(tmp_path):
         connection.execute(text("DROP TABLE reviews"))
         connection.execute(text("ALTER TABLE users DROP COLUMN nudged_at"))
         connection.execute(text("ALTER TABLE users DROP COLUMN staff_role"))
-        for column in ("stripe_payment_intent", "refunded_at", "refund_ref"):
+        for column in ("stripe_payment_intent", "refunded_at", "refund_ref", "refund_amount"):
             connection.execute(text(f"ALTER TABLE invoices DROP COLUMN {column}"))
         connection.execute(text("ALTER TABLE users DROP COLUMN team_owner_id"))
         connection.execute(text("ALTER TABLE orders DROP COLUMN promo_code"))

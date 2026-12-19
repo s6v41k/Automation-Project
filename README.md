@@ -203,13 +203,17 @@ endpoints — they don't duplicate any business logic.
   --forward-to localhost:8000/webhooks/stripe` (it prints the webhook secret). Tested here with a
   stand-in for Stripe's API and signed test events, not against Stripe itself.
 - **Refunds**: in the dashboard's Customers section, "Orders" opens a customer's invoices and a paid one
-  has a two-click "Refund" (always the whole invoice). A card payment is refunded through Stripe; a bank
-  payment is refunded by a person, and staff only record it (the screen says so). Either way the days that
+  has two-click "Refund in full" and, for a plan with a period, "Refund unused part" (the total minus the
+  share of the period used since the order date, today included: the Refund Policy's proportional rule). A card
+  payment is refunded through Stripe (partial amounts too); a bank payment is refunded by a person, and staff
+  only record it (the screen says so). Every refund produces a **credit note** (`CN-<invoice number>`, PDF with
+  the net, VAT and total as negatives) that is attached to the customer's email and downloadable from their
+  orders (`GET /orders/{id}/credit-note.pdf`). Either way the days that
   order added to the plan are taken back (a longer plan bought separately keeps its time) and the account
   is switched off if nothing is left; the customer gets an email and sees the order as "Refunded", and the
   audit log records it. A refund made on Stripe's own dashboard does the same through the webhook, so add the
-  event `charge.refunded` to the endpoint's events. Colleagues on a refunded team licence keep their
-  current end dates. There is no credit-note PDF yet.
+  event `charge.refunded` to the endpoint's events (a partial refund made there changes nothing here).
+  Colleagues on a refunded team licence keep their current end dates.
 - **Video upload**: on a lesson in the dashboard, "Upload video file" sends an MP4 or WebM (checked by
   content, up to `MAX_VIDEO_MB`, default 1024) with a progress bar; the browser reads the video's length
   and fills it in, so the course totals follow. Files land in `VIDEO_DIR` as `lesson-<id>-<random>.mp4|webm`

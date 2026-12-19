@@ -49,6 +49,12 @@ export const useBillingStore = defineStore("billing", {
       return apiDownload(`/orders/${orderId}/invoice.pdf`, { token: auth.token });
     },
 
+    // The credit note PDF of a refunded order: { blob, filename }.
+    downloadCreditNote(orderId) {
+      const auth = useAuthStore();
+      return apiDownload(`/orders/${orderId}/credit-note.pdf`, { token: auth.token });
+    },
+
     // Hands the customer over to Stripe's payment page. The page we come back to
     // proves nothing: the plan starts when Stripe's webhook reaches the server.
     async payByCard(orderId) {

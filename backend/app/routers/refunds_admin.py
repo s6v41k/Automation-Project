@@ -8,6 +8,7 @@ Refunds made on Stripe's own dashboard come in through the webhook (routers/paym
 
 import logging
 from datetime import datetime
+from typing import Literal
 
 import stripe
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -15,8 +16,9 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app import audit
-from app.billing import refund_invoice
+from app.billing import refund_invoice, refund_options
 from app.config import STRIPE_SECRET_KEY
+from app.credit_note_pdf import render_credit_note_pdf
 from app.database import get_db
 from app.deps import admin_actor
 from app.email import send_refund_email, send_safely
@@ -36,11 +38,21 @@ class InvoiceRow(BaseModel):
     status: str  # unpaid, paid, mismatched, cancelled, refunded
     paid_by: str | None  # "card" or "bank" for a paid invoice
     refunded_at: datetime | None
+    refund_amount: float | None  # what went back, if refunded
     can_refund: bool
+    refund_full: float | None  # what a full refund would be
+    refund_proportional: float | None  # total minus the days already used (plans with a period only)
+    used_days: int | None
+    period_days: int | None
+
+
+class RefundIn(BaseModel):
+    mode: Literal["full", "proportional"] = "full"
 
 
 class RefundOut(BaseModel):
     invoice_id: int
+    amount: float
     method: str  # "card": Stripe sent the money back. "bank": staff must send it
     refunded_at: datetime
     note: str
@@ -48,6 +60,8 @@ class RefundOut(BaseModel):
 
 def _row(invoice: Invoice) -> InvoiceRow:
     paid = invoice.status == InvoiceStatus.paid
+    can = paid and invoice.refunded_at is None
+    options = refund_options(invoice) if can else {}
     return InvoiceRow(
         id=invoice.id,
         invoice_number=invoice.invoice_number,
@@ -57,8 +71,27 @@ def _row(invoice: Invoice) -> InvoiceRow:
         status="refunded" if invoice.refunded_at else invoice.status.value,
         paid_by=("card" if invoice.stripe_payment_intent else "bank") if paid else None,
         refunded_at=invoice.refunded_at,
-        can_refund=paid and invoice.refunded_at is None,
+        refund_amount=(
+            float(invoice.refund_amount)
+            if invoice.refund_amount is not None
+            else round(float(invoice.amount) + float(invoice.vat_amount), 2)
+        )
+        if invoice.refunded_at
+        else None,
+        can_refund=can,
+        refund_full=options["full"] if can else None,
+        refund_proportional=options["proportional"] if can else None,
+        used_days=options["used_days"] if can else None,
+        period_days=options["period_days"] if can else None,
     )
+
+
+def _credit_note(invoice: Invoice) -> bytes | None:
+    try:
+        return render_credit_note_pdf(invoice.order, invoice)
+    except Exception:  # the refund stands; the email just won't carry the PDF
+        logger.exception("Could not render the credit note for %s", invoice.invoice_number)
+        return None
 
 
 @router.get("/users/{user_id}/invoices", response_model=list[InvoiceRow])
@@ -76,7 +109,13 @@ def customer_invoices(user_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/invoices/{invoice_id}/refund", response_model=RefundOut)
-def refund(invoice_id: int, db: Session = Depends(get_db), actor: str = Depends(admin_actor)):
+def refund(
+    invoice_id: int,
+    payload: RefundIn | None = None,
+    db: Session = Depends(get_db),
+    actor: str = Depends(admin_actor),
+):
+    mode = payload.mode if payload else "full"
     # locked, so two staff clicking at once can't refund the same invoice twice
     invoice = db.query(Invoice).filter(Invoice.id == invoice_id).with_for_update().first()
     if not invoice:
@@ -85,6 +124,16 @@ def refund(invoice_id: int, db: Session = Depends(get_db), actor: str = Depends(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This invoice was already refunded")
     if invoice.status != InvoiceStatus.paid:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only a paid invoice can be refunded")
+
+    options = refund_options(invoice)
+    amount = options["full"]
+    if mode == "proportional":
+        if options["proportional"] is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="There is nothing proportional to refund for this order: refund it in full or not at all",
+            )
+        amount = options["proportional"]
 
     by_card = bool(invoice.stripe_payment_intent)
     ref = "manual"
@@ -96,7 +145,11 @@ def refund(invoice_id: int, db: Session = Depends(get_db), actor: str = Depends(
             )
         try:
             result = stripe.StripeClient(STRIPE_SECRET_KEY).v1.refunds.create(
-                params={"payment_intent": invoice.stripe_payment_intent, "reason": "requested_by_customer"}
+                params={
+                    "payment_intent": invoice.stripe_payment_intent,
+                    "amount": round(amount * 100),
+                    "reason": "requested_by_customer",
+                }
             )
         except stripe.StripeError as exc:
             logger.exception("Stripe refused the refund of invoice %s", invoice.invoice_number)
@@ -105,17 +158,18 @@ def refund(invoice_id: int, db: Session = Depends(get_db), actor: str = Depends(
             ) from exc
         ref = result.id
 
-    note = refund_invoice(db, invoice, ref)
+    note = refund_invoice(db, invoice, ref, amount)
     audit.record(
-        db, actor, "invoice.refund", f"invoice:{invoice.id}", f"{invoice.invoice_number}, {'card' if by_card else 'bank'}; {note}"
+        db, actor, "invoice.refund", f"invoice:{invoice.id}", f"{invoice.invoice_number}, {mode} EUR {amount:.2f}, {'card' if by_card else 'bank'}; {note}"
     )
     db.commit()
 
     to = invoice.order.email if invoice.order else None
     if to:
-        send_safely(send_refund_email, to, invoice.invoice_number, float(invoice.amount) + float(invoice.vat_amount), by_card)
+        send_safely(send_refund_email, to, invoice.invoice_number, amount, by_card, _credit_note(invoice))
     return RefundOut(
         invoice_id=invoice.id,
+        amount=amount,
         method="card" if by_card else "bank",
         refunded_at=invoice.refunded_at,
         note="The money is on its way back to the card."

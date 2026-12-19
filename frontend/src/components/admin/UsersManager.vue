@@ -45,22 +45,23 @@ async function toggleInvoices(user) {
   }
 }
 
-async function refund(user, invoice) {
-  if (confirmingRefund.value !== invoice.id) {
-    confirmingRefund.value = invoice.id;
-    setTimeout(() => confirmingRefund.value === invoice.id && (confirmingRefund.value = null), 4000);
+async function refund(user, invoice, mode) {
+  const key = `${invoice.id}:${mode}`;
+  if (confirmingRefund.value !== key) {
+    confirmingRefund.value = key;
+    setTimeout(() => confirmingRefund.value === key && (confirmingRefund.value = null), 4000);
     return;
   }
   confirmingRefund.value = null;
   await run(
     user,
     async () => {
-      const result = await ops.refundInvoice(invoice.id);
+      const result = await ops.refundInvoice(invoice.id, mode);
       refundNote.value = result.note;
       invoices.value = await ops.fetchInvoices(user.id);
       await load(); // the account may have been switched off
     },
-    `${invoice.invoice_number} refunded.`,
+    `${invoice.invoice_number}: €${(mode === "full" ? invoice.refund_full : invoice.refund_proportional).toFixed(2)} refunded.`,
   );
 }
 
@@ -226,16 +227,39 @@ const toggle = (user) =>
                       <span class="font-mono text-xs text-muted">{{ inv.invoice_date }}</span>
                       <span class="badge" :class="STATUS_BADGE[inv.status]">{{ inv.status }}</span>
                       <span v-if="inv.paid_by" class="font-mono text-xs text-muted">by {{ inv.paid_by }}</span>
-                      <button
-                        v-if="inv.can_refund && isAdmin"
-                        type="button"
-                        class="btn btn-sm ml-auto"
-                        :class="confirmingRefund === inv.id ? 'btn-danger' : 'btn-ghost'"
-                        :disabled="busyId === u.id"
-                        @click="refund(u, inv)"
-                      >
-                        {{ confirmingRefund === inv.id ? "Click again to refund" : "Refund" }}
-                      </button>
+                      <span v-if="inv.status === 'refunded'" class="font-mono text-xs text-muted">
+                        €{{ inv.refund_amount.toFixed(2) }} back
+                      </span>
+                      <span v-if="inv.can_refund && isAdmin" class="ml-auto flex flex-wrap items-center gap-2">
+                        <button
+                          v-if="inv.refund_proportional"
+                          type="button"
+                          class="btn btn-sm"
+                          :class="confirmingRefund === `${inv.id}:proportional` ? 'btn-danger' : 'btn-ghost'"
+                          :disabled="busyId === u.id"
+                          :title="`${inv.used_days} of ${inv.period_days} days used`"
+                          @click="refund(u, inv, 'proportional')"
+                        >
+                          {{
+                            confirmingRefund === `${inv.id}:proportional`
+                              ? "Click again to refund"
+                              : `Refund unused part (€${inv.refund_proportional.toFixed(2)})`
+                          }}
+                        </button>
+                        <button
+                          type="button"
+                          class="btn btn-sm"
+                          :class="confirmingRefund === `${inv.id}:full` ? 'btn-danger' : 'btn-ghost'"
+                          :disabled="busyId === u.id"
+                          @click="refund(u, inv, 'full')"
+                        >
+                          {{
+                            confirmingRefund === `${inv.id}:full`
+                              ? "Click again to refund"
+                              : `Refund in full (€${inv.refund_full.toFixed(2)})`
+                          }}
+                        </button>
+                      </span>
                     </li>
                   </ul>
                   <p v-if="refundNote" role="status" class="notice notice-ok mt-2">{{ refundNote }}</p>

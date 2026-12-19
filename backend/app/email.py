@@ -159,7 +159,9 @@ def send_continue_course_email(
     )
 
 
-def send_refund_email(to: str, invoice_number: str, total: float, by_card: bool) -> None:
+def send_refund_email(
+    to: str, invoice_number: str, amount: float, by_card: bool, credit_note: bytes | None = None
+) -> None:
     how = (
         "It goes back to the card you paid with; your bank usually shows it within 5 to 10 days."
         if by_card
@@ -168,9 +170,11 @@ def send_refund_email(to: str, invoice_number: str, total: float, by_card: bool)
     send_email(
         to,
         f"Your LoopCasts refund ({invoice_number})",
-        f"We've refunded invoice {invoice_number}: {total:.2f} EUR.\n\n{how}\n\n"
+        f"We've refunded {amount:.2f} EUR of invoice {invoice_number}.\n\n{how}\n\n"
         "The access that order gave you has ended. Your account and your progress are kept, "
-        "and you can place a new order any time.\n",
+        "and you can place a new order any time.\n"
+        + ("\nThe credit note is attached as a PDF." if credit_note else ""),
+        attachments=[(f"credit-note-CN-{invoice_number}.pdf", credit_note, "application/pdf")] if credit_note else None,
     )
 
 

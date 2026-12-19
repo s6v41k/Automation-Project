@@ -100,8 +100,8 @@ export const useOpsStore = defineStore("ops", {
       return this._get(`/internal/users/${userId}/invoices`);
     },
 
-    async refundInvoice(invoiceId) {
-      return this._post(`/internal/invoices/${invoiceId}/refund`);
+    async refundInvoice(invoiceId, mode = "full") {
+      return this._post(`/internal/invoices/${invoiceId}/refund`, { mode });
     },
 
     async setUserActive(userId, active) {

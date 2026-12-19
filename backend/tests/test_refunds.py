@@ -106,7 +106,8 @@ def test_a_card_payment_is_refunded_through_stripe(client, db_session, logged_in
     _pay_by_card(client, db_session, invoice, "pi_abc")
     body = _refund(client, invoice, internal_headers).json()
     assert body["method"] == "card"
-    assert fake_stripe_refund == [{"payment_intent": "pi_abc", "reason": "requested_by_customer"}]
+    cents = round(float(invoice.amount + invoice.vat_amount) * 100)
+    assert fake_stripe_refund == [{"payment_intent": "pi_abc", "amount": cents, "reason": "requested_by_customer"}]
     db_session.expire_all()
     assert db_session.get(Invoice, invoice.id).refund_ref == "re_test_1"
     assert db_session.get(User, user.id).active is False
@@ -207,3 +208,83 @@ def test_refunds_are_closed_to_customers(client, logged_in_user):
     _, headers = logged_in_user()
     assert client.post("/internal/invoices/1/refund").status_code == 401
     assert client.post("/internal/invoices/1/refund", headers=headers).status_code == 403
+
+
+# --- proportional refunds and credit notes ---------------------------------
+
+
+def _backdate(db_session, invoice, days_ago):
+    invoice.order.order_date = date.today() - timedelta(days=days_ago)
+    db_session.commit()
+
+
+def test_the_options_show_the_full_and_the_proportional_amount(client, db_session, logged_in_user, internal_headers):
+    user, headers = logged_in_user(active=False, end_date=None)
+    invoice = _place(client, headers, db_session)  # monthly, 30 days
+    _pay_by_bank(client, db_session, invoice, internal_headers)
+    _backdate(db_session, invoice, 9)  # 10 days used, today included
+    row = client.get(f"/internal/users/{user.id}/invoices", headers=internal_headers).json()[0]
+    total = round(float(invoice.amount + invoice.vat_amount), 2)
+    assert row["refund_full"] == total
+    assert (row["used_days"], row["period_days"]) == (10, 30)
+    assert row["refund_proportional"] == round(total * 20 / 30, 2)
+
+
+def test_a_proportional_refund_gives_back_only_the_unused_share(client, db_session, logged_in_user, internal_headers):
+    user, headers = logged_in_user(active=False, end_date=None)
+    invoice = _place(client, headers, db_session)
+    _pay_by_bank(client, db_session, invoice, internal_headers)
+    _backdate(db_session, invoice, 9)
+    total = round(float(invoice.amount + invoice.vat_amount), 2)
+    body = client.post(f"/internal/invoices/{invoice.id}/refund", json={"mode": "proportional"}, headers=internal_headers).json()
+    assert body["amount"] == round(total * 20 / 30, 2)
+    db_session.expire_all()
+    assert float(db_session.get(Invoice, invoice.id).refund_amount) == body["amount"]
+    assert db_session.get(User, user.id).active is False  # the access ends either way
+    row = client.get(f"/internal/users/{user.id}/invoices", headers=internal_headers).json()[0]
+    assert row["status"] == "refunded" and row["refund_amount"] == body["amount"]
+
+
+def test_a_card_partial_refund_asks_stripe_for_that_amount(client, db_session, logged_in_user, internal_headers, card_on, fake_stripe_refund):
+    _, headers = logged_in_user(active=False, end_date=None)
+    invoice = _place(client, headers, db_session)
+    _pay_by_card(client, db_session, invoice, "pi_part2")
+    _backdate(db_session, invoice, 14)  # 15 of 30 days used
+    body = client.post(f"/internal/invoices/{invoice.id}/refund", json={"mode": "proportional"}, headers=internal_headers).json()
+    assert fake_stripe_refund[0]["amount"] == round(body["amount"] * 100)
+    # Stripe then reports a partial refund: nothing more happens here
+    event = {"id": "evt_x", "type": "charge.refunded", "data": {"object": {"payment_intent": "pi_part2", "refunded": False}}}
+    assert _signed(client, event).status_code == 200
+
+
+def test_nothing_proportional_when_the_period_is_used_up_or_has_none(client, db_session, logged_in_user, internal_headers):
+    _, headers = logged_in_user(active=False, end_date=None)
+    used_up = _place(client, headers, db_session)
+    _pay_by_bank(client, db_session, used_up, internal_headers)
+    _backdate(db_session, used_up, 40)
+    resp = client.post(f"/internal/invoices/{used_up.id}/refund", json={"mode": "proportional"}, headers=internal_headers)
+    assert resp.status_code == 400
+    db_session.expire_all()
+    assert db_session.get(Invoice, used_up.id).refunded_at is None
+    assert client.post(f"/internal/invoices/{used_up.id}/refund", json={"mode": "everything"}, headers=internal_headers).status_code == 422
+    assert client.post(f"/internal/invoices/{used_up.id}/refund", headers=internal_headers).status_code == 200  # no body: full
+
+
+def test_the_customer_can_download_a_credit_note_with_negative_amounts(client, db_session, logged_in_user, internal_headers, no_real_email):
+    _, headers = logged_in_user(active=False, end_date=None)
+    invoice = _place(client, headers, db_session)
+    order_id = invoice.order_id
+    assert client.get(f"/orders/{order_id}/credit-note.pdf", headers=headers).status_code == 404  # not refunded yet
+    _pay_by_bank(client, db_session, invoice, internal_headers)
+    no_real_email.reset_mock()
+    _refund(client, invoice, internal_headers)
+    pdf = client.get(f"/orders/{order_id}/credit-note.pdf", headers=headers)
+    assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
+    text = pdf.content.decode("latin-1")
+    assert "CREDIT NOTE" in text and f"CN-{invoice.invoice_number}" in text and "Total credited" in text
+    total = f"{float(invoice.amount + invoice.vat_amount):,.2f}"
+    assert total in text
+    attachment = no_real_email.call_args.kwargs["attachments"][0]
+    assert attachment[0] == f"credit-note-CN-{invoice.invoice_number}.pdf" and attachment[1].startswith(b"%PDF")
+    _, other = logged_in_user(email="other@example.com")
+    assert client.get(f"/orders/{order_id}/credit-note.pdf", headers=other).status_code == 404

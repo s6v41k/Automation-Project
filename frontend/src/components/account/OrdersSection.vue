@@ -36,6 +36,19 @@ async function downloadInvoice(order) {
   }
 }
 
+async function downloadCreditNote(order) {
+  error.value = null;
+  downloadingId.value = order.id;
+  try {
+    const { blob, filename } = await billing.downloadCreditNote(order.id);
+    saveBlob(blob, filename);
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : "Could not download the credit note.";
+  } finally {
+    downloadingId.value = null;
+  }
+}
+
 async function payByCard(order) {
   error.value = null;
   payingId.value = order.id;
@@ -108,6 +121,17 @@ async function cancel(order) {
                 >
                   <Icon name="download" class="h-3.5 w-3.5" />
                   PDF
+                </button>
+                <button
+                  v-if="o.invoice_status === 'refunded'"
+                  type="button"
+                  :disabled="downloadingId === o.id"
+                  :aria-label="`Download the credit note for invoice ${o.invoice_number} as PDF`"
+                  class="btn btn-ghost btn-sm"
+                  @click="downloadCreditNote(o)"
+                >
+                  <Icon name="download" class="h-3.5 w-3.5" />
+                  Credit note
                 </button>
                 <button
                   v-if="o.invoice_status === 'unpaid' && billing.paymentInfo?.card_enabled"

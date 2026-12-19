@@ -19,7 +19,7 @@ def admin(logged_in_user):
 
 # What support may do: look after customers.
 def test_support_can_read_and_look_after_customers(client, support, make_user):
-    user, headers = support
+    _user, headers = support
     customer = make_user(email="someone@example.com")
     assert client.get("/internal/users", headers=headers).status_code == 200
     assert client.get(f"/internal/users/{customer.id}/invoices", headers=headers).status_code == 200
