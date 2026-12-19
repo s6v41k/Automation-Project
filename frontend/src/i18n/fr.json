@@ -484,6 +484,7 @@
     "remove": "Retirer",
     "review": "Vérifiez votre commande",
     "selected": "Choisie",
+    "selectedLabel": "Choisie : la formule {plan}",
     "title": "Choisissez une formule",
     "to": "À",
     "total": "Total à payer",

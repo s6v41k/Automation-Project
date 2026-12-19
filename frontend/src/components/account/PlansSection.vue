@@ -158,7 +158,11 @@ async function copyReference() {
           <p v-if="plan.seats" class="mt-1 text-xs text-ink-soft">{{ $t("plans.forPeople", { n: plan.seats }) }}</p>
           <button
             type="button"
-            :aria-label="$t('plans.chooseLabel', { plan: $t(`plan.${plan.product}`, plan.product) })"
+            :aria-label="
+              $t(selected?.product === plan.product ? 'plans.selectedLabel' : 'plans.chooseLabel', {
+                plan: $t(`plan.${plan.product}`, plan.product),
+              })
+            "
             :aria-pressed="selected?.product === plan.product"
             :class="[
               'btn btn-sm mt-auto w-full pt-1',

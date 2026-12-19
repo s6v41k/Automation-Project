@@ -51,3 +51,46 @@ jobs:
       - run: npm ci
       - run: node --check src/index.js
       - run: npm audit --omit=dev --audit-level=high
+
+  # axe-core on the built site in a real browser: both themes, desktop and phone width, three languages.
+  # The API is the real backend on a throwaway SQLite database.
+  accessibility:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: sqlite:////tmp/a11y.db
+      JWT_SECRET: ci-only-jwt-secret-0123456789abcdef0123456789
+      INTERNAL_API_KEY: ci-only-internal-key
+      FRONTEND_URL: http://localhost:4173
+      SMTP_HOST: localhost
+      SMTP_PORT: "1025"
+      MAIL_FROM: no-reply@loopcasts.example
+      PAYMENT_IBAN: BE68539007547034
+      PAYMENT_BENEFICIARY: LoopCasts BV
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: pip install -r backend/requirements.txt
+      - run: python ../frontend/e2e/seed.py ../frontend/e2e/tokens.json
+        working-directory: backend
+      - run: nohup uvicorn app.main:app --port 8000 > /tmp/api.log 2>&1 &
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: http://localhost:8000
+      - run: nohup npx vite preview --port 4173 > /tmp/preview.log 2>&1 &
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: for i in $(seq 60); do curl -sf http://localhost:8000/health && curl -sf -o /dev/null http://localhost:4173 && exit 0; sleep 1; done; exit 1
+      - run: node e2e/a11y.mjs
+        working-directory: frontend
+      - if: failure()
+        run: tail -n 40 /tmp/api.log /tmp/preview.log

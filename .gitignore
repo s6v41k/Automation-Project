@@ -40,3 +40,4 @@ backups/
 
 # videos uploaded from the dashboard (the demo video stays in git)
 backend/videos/lesson-*
+frontend/e2e/tokens.json

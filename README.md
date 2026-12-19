@@ -413,8 +413,14 @@ pass for a working backup.
 - Backend: `docker compose exec api pytest` (runs against an isolated
   sqlite database, not the real MySQL one — see `backend/tests/conftest.py`).
 - Frontend: `docker compose exec web npm run lint && npm run build`.
+- Accessibility: `frontend/e2e/a11y.mjs` opens the built site in Chromium and runs axe-core (WCAG 2.0/2.1
+  A and AA) on 11 pages (visitor, customer and admin views, plus the 404 and a chosen plan), in the dark
+  and light theme, at desktop and phone width, and the main pages in Dutch and French. The API behind it
+  is the real backend on a throwaway SQLite database (`frontend/e2e/seed.py`). Locally: build the
+  frontend, start the API and `npx vite preview`, seed, then `node e2e/a11y.mjs`; the steps are in the
+  `accessibility` job of the CI file.
 - CI (`.github/workflows/ci.yml`) runs ruff + pytest + `pip-audit`, the
-  frontend lint/build + `npm audit`, and the MCP server's checks, on every
+  frontend lint/build + `npm audit`, the accessibility check, and the MCP server's checks, on every
   push to `main` and every PR.
 
 ## Known simplifications

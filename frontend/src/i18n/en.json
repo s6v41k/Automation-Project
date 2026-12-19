@@ -484,6 +484,7 @@
     "remove": "Remove",
     "review": "Review your order",
     "selected": "Selected",
+    "selectedLabel": "Selected: the {plan} plan",
     "title": "Choose a plan",
     "to": "To",
     "total": "Total to pay",

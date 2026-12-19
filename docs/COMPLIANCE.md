@@ -97,7 +97,7 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
    full `INTERNAL_API_KEY` stays admin. Backups: see item 12. The ops dashboard now needs a staff
    login and writes an audit log (staff emails and customer ids, kept as long as the database; mention it in
    the privacy policy if real staff are hired). Staff are `admin` or `support` (support can't touch money or the catalogue).
-9. **Accessibility is checked by tools, not by people.** axe-core reports 0 violations on 10 pages at desktop and phone width, in the dark and light theme. Still not done: a pass with a real screen reader (NVDA/VoiceOver), a keyboard-only walk through checkout, and a look at the animations by eye. The axe check is not in CI.
+9. **Accessibility is checked by tools, not by people.** axe-core now runs in CI (`accessibility` job): 11 pages in the dark and light theme, at desktop and phone width, the main ones also in Dutch and French, with a build failing on any violation. It already caught a real one (the Dutch "choose plan" button's accessible name didn't contain its visible text). Still not done and not automatable: a pass with a real screen reader (NVDA/VoiceOver), a keyboard-only walk through checkout, and a look at the animations by eye. A tool finds only part of the problems.
 10. **Invoices:** set `COMPANY_ADDRESS`, `COMPANY_VAT_NUMBER` and `COMPANY_REG_NUMBER`: a valid Belgian invoice
    needs the seller's name, address and VAT number, and the checkout should collect the buyer's name, address and
    (for businesses) VAT number. Confirm with an accountant: VAT rate/reverse charge for EU businesses, invoice
