@@ -8,6 +8,7 @@ import AuthCard from "../components/ui/AuthCard.vue";
 import SuccessCheck from "../components/ui/SuccessCheck.vue";
 import SwapText from "../components/ui/SwapText.vue";
 import Icon from "../components/ui/Icon.vue";
+import { t } from "../i18n";
 
 // The page behind the link in the invitation email. Joining is a button, not
 // something that happens on load: email scanners open links, and that must not join anyone.
@@ -29,10 +30,10 @@ const signedInAsOther = computed(
 const card = computed(
   () =>
     ({
-      loading: { eyebrow: "// Team invitation", title: "One moment…" },
-      invite: { eyebrow: "// Team invitation", title: "Join a team" },
-      done: { eyebrow: "// Team invitation", title: "You're on the team" },
-      invalid: { eyebrow: "// Team invitation", title: "This invitation doesn't work" },
+      loading: { eyebrow: t("tj.eyebrow"), title: t("tj.loadingTitle") },
+      invite: { eyebrow: t("tj.eyebrow"), title: t("tj.title") },
+      done: { eyebrow: t("tj.eyebrow"), title: t("tj.doneTitle") },
+      invalid: { eyebrow: t("tj.eyebrow"), title: t("tj.invalidTitle") },
     })[status.value],
 );
 
@@ -58,7 +59,7 @@ async function join() {
     await auth.fetchMe();
     status.value = "done";
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : "Something went wrong. Please try again.";
+    error.value = err instanceof ApiError ? err.message : t("common.wrong");
   } finally {
     joining.value = false;
   }
@@ -74,40 +75,39 @@ function switchAccount() {
   <AuthCard v-bind="card">
     <Transition name="step" mode="out-in">
       <div v-if="status === 'loading'" key="loading" aria-busy="true">
-        <p class="sr-only" role="status">Checking the invitation…</p>
+        <p class="sr-only" role="status">{{ $t('tj.checking') }}</p>
         <div class="skeleton h-5 w-full" />
         <div class="skeleton mt-3 h-5 w-2/3" />
       </div>
 
       <div v-else-if="status === 'invite'" key="invite">
         <p class="text-sm text-ink-soft">
-          <strong class="text-ink">{{ invite.owner_email }}</strong> invited you to their LoopCasts team licence. You'll
-          get access to all courses for as long as their plan runs.
+          <strong class="text-ink">{{ invite.owner_email }}</strong> {{ $t("tj.invitedYou") }}
         </p>
         <p class="mt-2 text-sm text-ink-soft">
-          The invitation is for <span class="font-mono text-ink">{{ invite.email }}</span>.
+          {{ $t("tj.forA") }} <span class="font-mono text-ink">{{ invite.email }}</span>.
         </p>
 
         <template v-if="!auth.isAuthenticated">
-          <p class="mt-5 text-sm text-ink-soft">Sign in with that address to accept. No account yet? Create one first, confirm your email, then open this link again.</p>
+          <p class="mt-5 text-sm text-ink-soft">{{ $t("tj.signIn") }}</p>
           <RouterLink :to="{ name: 'login', query: { redirect: `/team/join?token=${token}` } }" class="btn btn-primary mt-6 w-full">
             <Icon name="lock" class="h-4 w-4" />
-            Sign in
+            {{ $t('tj.signInBtn') }}
           </RouterLink>
-          <RouterLink :to="{ name: 'register' }" class="btn btn-ghost mt-3 w-full">Create an account</RouterLink>
+          <RouterLink :to="{ name: 'register' }" class="btn btn-ghost mt-3 w-full">{{ $t('catalog.createAccount') }}</RouterLink>
         </template>
 
         <template v-else-if="signedInAsOther">
           <p role="alert" class="notice notice-bad mt-5">
-            You're signed in as {{ auth.user.email }}. This invitation only works for {{ invite.email }}.
+            {{ $t('tj.signedInAs', { mine: auth.user.email, theirs: invite.email }) }}
           </p>
-          <button type="button" class="btn btn-ghost mt-4 w-full" @click="switchAccount">Log out and switch account</button>
+          <button type="button" class="btn btn-ghost mt-4 w-full" @click="switchAccount">{{ $t('tj.switch') }}</button>
         </template>
 
         <template v-else>
           <p v-if="error" role="alert" class="msg-error mt-5">{{ error }}</p>
           <button type="button" :disabled="joining" class="btn btn-primary mt-6 w-full" @click="join">
-            <SwapText :text="joining ? 'Joining…' : 'Join the team'" />
+            <SwapText :text="joining ? $t('tj.joining') : $t('tj.join')" />
           </button>
         </template>
       </div>
@@ -115,17 +115,17 @@ function switchAccount() {
       <div v-else-if="status === 'done'" key="done">
         <SuccessCheck />
         <p class="mt-3 text-sm text-ink-soft" role="status">
-          You now have access to all courses. It follows the team plan, so it renews whenever the team's plan does.
+          {{ $t('tj.done') }}
         </p>
-        <RouterLink to="/" class="btn btn-primary mt-6 w-full">Browse courses</RouterLink>
+        <RouterLink to="/" class="btn btn-primary mt-6 w-full">{{ $t('catalog.browse') }}</RouterLink>
       </div>
 
       <div v-else key="invalid">
         <Icon name="warn" class="h-9 w-9 text-amber" />
         <p class="mt-3 text-sm text-ink-soft">
-          It may have expired or already been used. Ask the person who invited you to send a new one.
+          {{ $t('tj.invalid') }}
         </p>
-        <RouterLink to="/" class="btn btn-ghost mt-6 w-full">Back to LoopCasts</RouterLink>
+        <RouterLink to="/" class="btn btn-ghost mt-6 w-full">{{ $t('common.backHome') }}</RouterLink>
       </div>
     </Transition>
   </AuthCard>

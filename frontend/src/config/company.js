@@ -43,10 +43,10 @@ export const SUBPROCESSORS = [
 ];
 
 export const LEGAL_LINKS = [
-  { to: "/terms", label: "Terms of Service" },
-  { to: "/privacy", label: "Privacy Policy" },
-  { to: "/cookies", label: "Cookie Policy" },
-  { to: "/refunds", label: "Refund Policy" },
-  { to: "/subprocessors", label: "Subprocessors" },
-  { to: "/dpa", label: "Data Processing Agreement" },
+  { to: "/terms", key: "legal.terms" },
+  { to: "/privacy", key: "legal.privacy" },
+  { to: "/cookies", key: "legal.cookies" },
+  { to: "/refunds", key: "legal.refunds" },
+  { to: "/subprocessors", key: "legal.subprocessors" },
+  { to: "/dpa", key: "legal.dpa" },
 ];

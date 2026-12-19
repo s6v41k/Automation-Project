@@ -5,6 +5,7 @@ import { useAuthStore } from "../stores/auth";
 import AuthCard from "../components/ui/AuthCard.vue";
 import SwapText from "../components/ui/SwapText.vue";
 import Icon from "../components/ui/Icon.vue";
+import { t } from "../i18n";
 
 const email = ref("");
 const submitting = ref(false);
@@ -14,8 +15,8 @@ const auth = useAuthStore();
 
 const card = computed(() =>
   done.value
-    ? { eyebrow: "// 02 Sent", title: "Check your email" }
-    : { eyebrow: "// 01 Recovery", title: "Forgot password", subtitle: "We'll email you a link to reset it." }
+    ? { eyebrow: t("auth.forgot.eyebrow2"), title: t("auth.checkEmail") }
+    : { eyebrow: t("auth.forgot.eyebrow1"), title: t("auth.forgot.title"), subtitle: t("auth.forgot.subtitle") }
 );
 
 async function onSubmit() {
@@ -37,21 +38,21 @@ async function onSubmit() {
       <div v-if="done" key="done">
         <Icon name="mail" class="animate-pop h-9 w-9 text-accent" />
         <p class="mt-3 text-sm text-ink-soft">
-          If an account exists for <span class="font-medium text-ink">{{ email }}</span>, we've sent a password reset link.
+          {{ $t("auth.forgot.sentA") }} <span class="font-medium text-ink">{{ email }}</span>{{ $t("auth.forgot.sentB") }}
         </p>
-        <RouterLink to="/login" class="btn btn-primary mt-6 w-full">Back to log in</RouterLink>
+        <RouterLink to="/login" class="btn btn-primary mt-6 w-full">{{ $t('auth.backToLogin') }}</RouterLink>
       </div>
 
       <form v-else key="form" class="space-y-4" @submit.prevent="onSubmit">
         <div>
-          <label for="email" class="label">Email</label>
+          <label for="email" class="label">{{ $t('auth.email') }}</label>
           <input id="email" v-model="email" type="email" required autocomplete="email" class="input mt-1" />
         </div>
         <button type="submit" :disabled="submitting" class="btn btn-primary w-full">
-          <SwapText :text="submitting ? 'Sending…' : 'Send reset link'" />
+          <SwapText :text="submitting ? $t('auth.forgot.sending') : $t('auth.forgot.send')" />
         </button>
         <p class="text-center text-sm text-ink-soft">
-          <RouterLink to="/login" class="link">Back to log in</RouterLink>
+          <RouterLink to="/login" class="link">{{ $t('auth.backToLogin') }}</RouterLink>
         </p>
       </form>
     </Transition>

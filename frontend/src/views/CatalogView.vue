@@ -10,6 +10,7 @@ import RevealText from "../components/ui/RevealText.vue";
 import PopNumber from "../components/ui/PopNumber.vue";
 import Icon from "../components/ui/Icon.vue";
 import { useFavoritesStore } from "../stores/favorites";
+import { t } from "../i18n";
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -30,7 +31,7 @@ onMounted(async () => {
   try {
     courses.value = await apiFetch("/courses");
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : "Could not load courses.";
+    error.value = err instanceof ApiError ? err.message : t("catalog.loadError");
   } finally {
     loading.value = false;
   }
@@ -38,14 +39,7 @@ onMounted(async () => {
 
 const levels = computed(() => ["all", ...new Set(courses.value.map((c) => c.level))]);
 
-const SORTS = [
-  { value: "default", label: "Featured" },
-  { value: "rating", label: "Top rated" },
-  { value: "views", label: "Most viewed" },
-  { value: "shortest", label: "Shortest first" },
-  { value: "longest", label: "Longest first" },
-  { value: "title", label: "A to Z" },
-];
+const SORTS = ["default", "rating", "views", "shortest", "longest", "title"];
 
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase();
@@ -97,36 +91,36 @@ function resetFilters() {
     <!-- hero -->
     <section class="mx-auto grid max-w-6xl items-center gap-12 px-6 pb-10 pt-16 lg:grid-cols-[1.15fr_1fr] lg:pt-24">
       <div>
-        <p class="eyebrow rise">// Video courses · n8n &amp; automation</p>
+        <p class="eyebrow rise">{{ $t("catalog.eyebrow") }}</p>
         <RevealText
-          text="Learn automation, properly."
-          :shimmer="['properly.']"
+          :text="$t('catalog.headline')"
+          :shimmer="[$t('catalog.headlineAccent')]"
           class="font-display mt-4 text-5xl font-bold leading-[1.05] tracking-tight text-ink sm:text-6xl"
         />
         <p class="rise mt-6 max-w-xl text-lg text-ink-soft" style="--i: 6">
-          Short, practical video courses on n8n, workflows and automation. Pick a plan, watch everything.
+          {{ $t('catalog.lead') }}
         </p>
 
         <div class="rise mt-8 flex flex-wrap items-center gap-3" style="--i: 7">
           <a href="#courses" class="btn btn-primary">
-            Browse courses
+            {{ $t('catalog.browse') }}
             <Icon name="arrow-right" class="h-4 w-4" />
           </a>
-          <RouterLink v-if="auth.isAuthenticated" to="/account#plans" class="btn btn-ghost">Choose a plan</RouterLink>
-          <RouterLink v-else to="/register" class="btn btn-ghost">Create an account</RouterLink>
+          <RouterLink v-if="auth.isAuthenticated" to="/account#plans" class="btn btn-ghost">{{ $t('catalog.choosePlan') }}</RouterLink>
+          <RouterLink v-else to="/register" class="btn btn-ghost">{{ $t('catalog.createAccount') }}</RouterLink>
         </div>
 
         <dl v-if="!loading && !error" class="rise mt-12 grid max-w-md grid-cols-3 gap-6 border-t border-rule pt-6" style="--i: 8">
           <div>
-            <dt class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Courses</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">{{ $t('catalog.statCourses') }}</dt>
             <dd class="font-display mt-1 text-3xl font-bold text-ink"><PopNumber :value="stats.courses" /></dd>
           </div>
           <div>
-            <dt class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Videos</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">{{ $t('catalog.statVideos') }}</dt>
             <dd class="font-display mt-1 text-3xl font-bold text-ink"><PopNumber :value="stats.videos" /></dd>
           </div>
           <div>
-            <dt class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Hours</dt>
+            <dt class="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">{{ $t('catalog.statHours') }}</dt>
             <dd class="font-display mt-1 text-3xl font-bold text-ink"><PopNumber :value="stats.hours" /></dd>
           </div>
         </dl>
@@ -142,36 +136,36 @@ function resetFilters() {
         role="status"
         class="notice notice-ok mb-8"
       >
-        Your account has been deleted, and we've emailed you to confirm.
+        {{ $t('catalog.deleted') }}
       </p>
 
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p class="eyebrow">// 01 Catalogue</p>
-          <h2 class="font-display mt-2 text-3xl font-bold tracking-tight text-ink">All courses</h2>
+          <p class="eyebrow">{{ $t("catalog.sectionEyebrow") }}</p>
+          <h2 class="font-display mt-2 text-3xl font-bold tracking-tight text-ink">{{ $t("catalog.allCourses") }}</h2>
         </div>
         <p v-if="!loading && !error" class="font-mono text-xs text-muted" role="status">
-          {{ filtered.length }} of {{ courses.length }}
+          {{ $t('catalog.count', { shown: filtered.length, total: courses.length }) }}
         </p>
       </div>
 
       <!-- search + level filter -->
       <div v-if="!loading && !error" class="mt-6 flex flex-wrap items-center gap-3">
         <div class="relative w-full sm:w-80">
-          <label for="course-search" class="sr-only">Search courses</label>
+          <label for="course-search" class="sr-only">{{ $t('catalog.search') }}</label>
           <Icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <input
             id="course-search"
             v-model="query"
             type="search"
-            placeholder="Search courses"
+            :placeholder="$t('catalog.search')"
             autocomplete="off"
             :class="['input pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden', dissolving && 'dissolve']"
           />
           <button
             v-if="query"
             type="button"
-            aria-label="Clear search"
+            :aria-label="$t('catalog.clearSearch')"
             class="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-muted transition-colors hover:text-ink"
             @click="clearQuery"
           >
@@ -179,7 +173,7 @@ function resetFilters() {
           </button>
         </div>
 
-        <div class="flex flex-wrap gap-2" role="group" aria-label="Filter by level">
+        <div class="flex flex-wrap gap-2" role="group" :aria-label="$t('catalog.filterLevel')">
           <button
             v-for="l in levels"
             :key="l"
@@ -193,7 +187,7 @@ function resetFilters() {
             ]"
             @click="level = l"
           >
-            {{ l === "all" ? "All levels" : l }}
+            {{ l === "all" ? $t("catalog.allLevels") : $t(`level.${l}`, l) }}
           </button>
           <button
             v-if="auth.isAuthenticated"
@@ -205,29 +199,29 @@ function resetFilters() {
             ]"
             @click="savedOnly = !savedOnly"
           >
-            Saved ({{ favorites.ids.length }})
+            {{ $t('catalog.saved', { n: favorites.ids.length }) }}
           </button>
         </div>
 
         <div class="sm:ml-auto">
-          <label for="course-sort" class="sr-only">Sort courses</label>
+          <label for="course-sort" class="sr-only">{{ $t('catalog.sortLabel') }}</label>
           <select id="course-sort" v-model="sort" class="input py-1.5 text-sm">
-            <option v-for="s in SORTS" :key="s.value" :value="s.value">{{ s.label }}</option>
+            <option v-for="s in SORTS" :key="s" :value="s">{{ $t(`catalog.sort.${s}`) }}</option>
           </select>
         </div>
       </div>
 
       <div v-if="loading" class="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
-        <p class="sr-only" role="status">Loading courses…</p>
+        <p class="sr-only" role="status">{{ $t('catalog.loading') }}</p>
         <CourseCardSkeleton v-for="n in 6" :key="n" />
       </div>
       <p v-else-if="error" role="alert" class="notice notice-bad mt-8">{{ error }}</p>
       <div v-else-if="filtered.length === 0" class="card mt-8 p-10 text-center">
-        <p class="font-display text-lg font-semibold text-ink">No courses match that.</p>
+        <p class="font-display text-lg font-semibold text-ink">{{ $t('catalog.noMatch') }}</p>
         <p class="mt-1 text-sm text-ink-soft">
-          {{ savedOnly && !favorites.ids.length ? "You haven't saved any courses yet: tap the heart on a card." : "Try a different word, or another level." }}
+          {{ savedOnly && !favorites.ids.length ? $t("catalog.noSaved") : $t("catalog.tryOther") }}
         </p>
-        <button type="button" class="btn btn-ghost mt-5" @click="resetFilters">Reset filters</button>
+        <button type="button" class="btn btn-ghost mt-5" @click="resetFilters">{{ $t('catalog.reset') }}</button>
       </div>
       <ul v-else class="mt-8 grid grid-cols-1 gap-x-7 gap-y-8 pb-4 sm:grid-cols-2 lg:grid-cols-3">
         <li v-for="(course, i) in filtered" :key="`${course.id}`" class="rise" :style="{ '--i': Math.min(i, 12) }">

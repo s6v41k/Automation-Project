@@ -38,7 +38,7 @@ const visible = ref(false);
       />
       <button
         type="button"
-        :aria-label="visible ? 'Hide password' : 'Show password'"
+        :aria-label="visible ? $t('auth.hide') : $t('auth.show')"
         :aria-pressed="visible"
         class="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-muted transition-colors hover:text-accent"
         @click="visible = !visible"

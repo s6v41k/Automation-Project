@@ -4,7 +4,7 @@
   var theme = null;
   try {
     theme = localStorage.getItem("loopcasts_theme");
-  } catch (e) {
+  } catch {
     /* storage blocked: fall back to the system setting */
   }
   if (theme !== "light" && theme !== "dark") {

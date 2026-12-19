@@ -15,6 +15,7 @@ import DataSection from "../components/account/DataSection.vue";
 import PasswordSection from "../components/account/PasswordSection.vue";
 import PopNumber from "../components/ui/PopNumber.vue";
 import Icon from "../components/ui/Icon.vue";
+import { t } from "../i18n";
 
 const auth = useAuthStore();
 const billing = useBillingStore();
@@ -55,10 +56,10 @@ async function settleCardReturn() {
   if (!result) return;
   router.replace({ query: {}, hash: route.hash });
   if (result === "cancelled") {
-    toasts.info("Card payment cancelled. Your order is still open.");
+    toasts.info(t("acct.cardCancelled"));
     return;
   }
-  toasts.info("Thanks! Confirming your payment…");
+  toasts.info(t("acct.confirming"));
   const unpaid = () => billing.orders.filter((o) => o.invoice_status === "unpaid").length;
   const before = unpaid();
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -69,11 +70,11 @@ async function settleCardReturn() {
       return;
     }
     if (unpaid() < before) {
-      toasts.success("Payment received. Your plan is active.");
+      toasts.success(t("acct.received"));
       return;
     }
   }
-  toasts.info("Your payment is still being confirmed. It will show up here shortly.");
+  toasts.info(t("acct.stillConfirming"));
 }
 
 onMounted(load);
@@ -98,7 +99,7 @@ function logout() {
   <div class="mx-auto max-w-3xl px-6 py-14">
     <!-- skeleton while loading -->
     <div v-if="loading" aria-busy="true">
-      <p class="sr-only" role="status">Loading your account…</p>
+      <p class="sr-only" role="status">{{ $t('acct.loading') }}</p>
       <div class="skeleton h-9 w-56" />
       <div class="skeleton mt-8 h-36 w-full" />
       <div class="skeleton mt-10 h-6 w-24" />
@@ -109,45 +110,44 @@ function logout() {
     </div>
 
     <div v-else-if="loadError" role="alert" class="notice notice-bad">
-      We couldn't load your account.
-      <button type="button" class="link ml-2 font-medium" @click="load">Try again</button>
+      {{ $t('acct.loadFailed') }}
+      <button type="button" class="link ml-2 font-medium" @click="load">{{ $t('acct.retry') }}</button>
     </div>
 
     <div v-else-if="auth.user">
       <div class="rise flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p class="eyebrow">// Account</p>
-          <h1 class="font-display mt-2 text-4xl font-bold tracking-tight text-ink">My account</h1>
+          <p class="eyebrow">{{ $t("acct.eyebrow") }}</p>
+          <h1 class="font-display mt-2 text-4xl font-bold tracking-tight text-ink">{{ $t("acct.title") }}</h1>
         </div>
         <span :class="['badge', auth.user.active ? 'badge-ok' : 'badge-bad']">
-          {{ auth.user.active ? "Active" : "Inactive" }}
+          {{ auth.user.active ? $t("acct.active") : $t("acct.inactive") }}
         </span>
       </div>
 
       <p v-if="!auth.user.active" class="notice notice-info rise mt-6" style="--i: 1">
-        You don't have an active plan right now. Choose one below to get access back.
+        {{ $t('acct.noPlan') }}
       </p>
 
       <div v-if="expiringSoon" role="status" class="notice notice-warn rise mt-6" style="--i: 1">
         <template v-if="daysUntilExpiry >= 0">
-          Your plan ends in <strong class="font-mono"><PopNumber :value="daysUntilExpiry" /></strong>
-          day{{ daysUntilExpiry === 1 ? "" : "s" }}. It won't renew by itself — order again below if you want to
-          keep access.
+          {{ $t("acct.endsA") }} <strong class="font-mono"><PopNumber :value="daysUntilExpiry" /></strong>
+          {{ daysUntilExpiry === 1 ? $t("acct.dayOne") : $t("acct.dayMany") }}{{ $t("acct.endsB") }}
         </template>
-        <template v-else>Your plan has ended.</template>
+        <template v-else>{{ $t('acct.ended') }}</template>
       </div>
 
       <dl class="card ticks rise mt-8 divide-y divide-rule" style="--i: 2">
         <div class="flex items-center justify-between gap-4 px-6 py-4 text-sm">
-          <dt class="text-muted">Email</dt>
+          <dt class="text-muted">{{ $t("auth.email") }}</dt>
           <dd class="truncate font-medium text-ink">{{ auth.user.email }}</dd>
         </div>
         <div class="flex items-center justify-between gap-4 px-6 py-4 text-sm">
-          <dt class="text-muted">Plan</dt>
-          <dd class="font-medium capitalize text-ink">{{ auth.user.product }}</dd>
+          <dt class="text-muted">{{ $t("plans.plan") }}</dt>
+          <dd class="font-medium capitalize text-ink">{{ $t(`plan.${auth.user.product}`, auth.user.product) }}</dd>
         </div>
         <div class="flex items-center justify-between gap-4 px-6 py-4 text-sm">
-          <dt class="text-muted">Valid until</dt>
+          <dt class="text-muted">{{ $t("acct.validUntil") }}</dt>
           <dd class="font-mono font-medium text-ink">{{ auth.user.end_date ?? "—" }}</dd>
         </div>
       </dl>
@@ -164,7 +164,7 @@ function logout() {
 
       <button type="button" class="btn btn-ghost mt-12" @click="logout">
         <Icon name="logout" class="h-4 w-4" />
-        Log out
+        {{ $t('menu.logout') }}
       </button>
     </div>
   </div>

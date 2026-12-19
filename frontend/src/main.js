@@ -2,6 +2,7 @@ import { createApp } from "vue";
 import { createPinia } from "pinia";
 import App from "./App.vue";
 import router from "./router";
+import { i18n } from "./i18n";
 import tilt from "./directives/tilt";
 import { onSessionExpired } from "./api/client";
 import { useAuthStore } from "./stores/auth";
@@ -13,7 +14,7 @@ import "@fontsource-variable/space-grotesk";
 import "@fontsource-variable/jetbrains-mono";
 import "./style.css";
 
-createApp(App).use(createPinia()).use(router).directive("tilt", tilt).mount("#app");
+createApp(App).use(createPinia()).use(router).use(i18n).directive("tilt", tilt).mount("#app");
 
 // One place for "your session ended" — whichever page the user was on.
 onSessionExpired(() => {

@@ -1,11 +1,13 @@
 <script setup>
 import { computed } from "vue";
+import { useI18n } from "vue-i18n";
 import { useTheme } from "../../composables/theme";
 import Icon from "./Icon.vue";
 
 // The label says what the button will do, not what is on now.
+const { t } = useI18n();
 const { theme, toggle } = useTheme();
-const label = computed(() => (theme.value === "light" ? "Switch to dark theme" : "Switch to light theme"));
+const label = computed(() => (theme.value === "light" ? t("theme.toDark") : t("theme.toLight")));
 </script>
 
 <template>

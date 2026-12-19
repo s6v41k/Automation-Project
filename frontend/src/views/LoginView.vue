@@ -8,6 +8,7 @@ import { useShake } from "../composables/motion";
 import AuthCard from "../components/ui/AuthCard.vue";
 import PasswordInput from "../components/ui/PasswordInput.vue";
 import SwapText from "../components/ui/SwapText.vue";
+import { t } from "../i18n";
 
 const email = ref("");
 const password = ref("");
@@ -26,11 +27,11 @@ const { el: formEl, shake } = useShake();
 
 const card = computed(() =>
   step.value === "password"
-    ? { eyebrow: "// 01 Access", title: "Log in", subtitle: "Access your LoopCasts member area." }
+    ? { eyebrow: t("auth.login.eyebrow1"), title: t("auth.login.title"), subtitle: t("auth.login.subtitle") }
     : {
-        eyebrow: "// 02 Verification",
-        title: "Check your email",
-        subtitle: `We sent a one-time code to ${email.value}. Enter it below to finish logging in.`,
+        eyebrow: t("auth.login.eyebrow2"),
+        title: t("auth.checkEmail"),
+        subtitle: t("auth.login.otpSubtitle", { email: email.value }),
       }
 );
 
@@ -48,7 +49,7 @@ async function submitPassword() {
     step.value = "otp";
   } catch (err) {
     if (err instanceof ApiError && err.status === 403) needsVerification.value = true;
-    fail(err instanceof ApiError ? err.message : "Login failed.");
+    fail(err instanceof ApiError ? err.message : t("auth.login.failed"));
   } finally {
     submitting.value = false;
   }
@@ -70,7 +71,7 @@ async function submitOtp() {
     await auth.verifyOtp(email.value, code.value);
     router.push(route.query.redirect ?? { name: "account" });
   } catch (err) {
-    fail(err instanceof ApiError ? err.message : "Invalid or expired code.");
+    fail(err instanceof ApiError ? err.message : t("auth.login.badCode"));
   } finally {
     submitting.value = false;
   }
@@ -80,9 +81,9 @@ async function resendCode() {
   error.value = null;
   try {
     await auth.login(email.value, password.value);
-    toasts.success("New code sent — check your email.");
+    toasts.success(t("auth.login.newCode"));
   } catch (err) {
-    fail(err instanceof ApiError ? err.message : "Could not send a new code.");
+    fail(err instanceof ApiError ? err.message : t("auth.login.newCodeFailed"));
   }
 }
 </script>
@@ -90,13 +91,13 @@ async function resendCode() {
 <template>
   <AuthCard v-bind="card">
     <p v-if="route.query.expired && step === 'password'" role="status" class="notice notice-warn mb-5">
-      Your session ended. Please log in again.
+      {{ $t('auth.login.expired') }}
     </p>
 
     <Transition name="step" mode="out-in">
       <form v-if="step === 'password'" key="password" ref="formEl" class="space-y-4" @submit.prevent="submitPassword">
         <div>
-          <label for="email" class="label">Email</label>
+          <label for="email" class="label">{{ $t('auth.email') }}</label>
           <input
             id="email"
             v-model="email"
@@ -107,9 +108,9 @@ async function resendCode() {
           />
         </div>
         <div>
-          <PasswordInput id="password" v-model="password" label="Password" autocomplete="current-password" />
+          <PasswordInput id="password" v-model="password" :label="$t('auth.password')" autocomplete="current-password" />
           <p class="mt-2 text-right text-xs">
-            <RouterLink to="/forgot-password" class="link">Forgot password?</RouterLink>
+            <RouterLink to="/forgot-password" class="link">{{ $t('auth.login.forgot') }}</RouterLink>
           </p>
         </div>
 
@@ -120,22 +121,22 @@ async function resendCode() {
           class="link text-sm font-medium"
           @click="resendVerification"
         >
-          Resend verification email
+          {{ $t('auth.login.resendVerify') }}
         </button>
-        <p v-if="resent" role="status" class="msg-ok">If that account exists, a new verification email is on its way.</p>
+        <p v-if="resent" role="status" class="msg-ok">{{ $t('auth.login.resentVerify') }}</p>
 
         <button type="submit" :disabled="submitting" class="btn btn-primary w-full">
-          <SwapText :text="submitting ? 'Checking…' : 'Continue'" />
+          <SwapText :text="submitting ? $t('auth.login.checking') : $t('auth.login.continue')" />
         </button>
 
         <p class="pt-1 text-center text-sm text-ink-soft">
-          No account yet? <RouterLink to="/register" class="link font-medium">Sign up</RouterLink>
+          {{ $t('auth.login.noAccount') }} <RouterLink to="/register" class="link font-medium">{{ $t('nav.signup') }}</RouterLink>
         </p>
       </form>
 
       <form v-else key="otp" ref="formEl" class="space-y-4" @submit.prevent="submitOtp">
         <div>
-          <label for="code" class="label">Login code</label>
+          <label for="code" class="label">{{ $t('auth.login.code') }}</label>
           <input
             id="code"
             v-model="code"
@@ -152,14 +153,14 @@ async function resendCode() {
         <p v-if="error" role="alert" class="msg-error">{{ error }}</p>
 
         <button type="submit" :disabled="submitting" class="btn btn-primary w-full">
-          <SwapText :text="submitting ? 'Verifying…' : 'Verify and log in'" />
+          <SwapText :text="submitting ? $t('auth.login.verifying') : $t('auth.login.verify')" />
         </button>
 
         <div class="flex items-center justify-between text-sm">
           <button type="button" class="text-ink-soft transition-colors hover:text-ink" @click="step = 'password'">
-            ← Back
+            {{ $t('auth.login.back') }}
           </button>
-          <button type="button" class="link font-medium" @click="resendCode">Resend code</button>
+          <button type="button" class="link font-medium" @click="resendCode">{{ $t('auth.login.resendCode') }}</button>
         </div>
       </form>
     </Transition>

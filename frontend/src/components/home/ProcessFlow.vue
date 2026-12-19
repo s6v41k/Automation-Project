@@ -3,31 +3,26 @@
 // here is something the system really does (checkout → invoice → daily payment
 // matching → plan activation), so it's decoration that also answers "how does
 // buying work?".
-const STEPS = [
-  { title: "Choose a plan", body: "Prices include VAT. Plans never renew by themselves." },
-  { title: "Pay the invoice", body: "A bank transfer, with the invoice number as the reference." },
-  { title: "We match your payment", body: "Automatically, every day — and a person checks anything unclear." },
-  { title: "Your access starts", body: "We email you before it ends. Nothing is charged automatically." },
-];
+const STEPS = ["s1", "s2", "s3", "s4"];
 </script>
 
 <template>
   <aside class="card ticks p-6 shadow-2xl shadow-black/40" aria-labelledby="flow-title">
     <div class="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
-      <span id="flow-title" class="text-ink-soft">How ordering works</span>
-      <span>Sheet 01</span>
+      <span id="flow-title" class="text-ink-soft">{{ $t("flow.title") }}</span>
+      <span>{{ $t("flow.sheet") }}</span>
     </div>
 
     <ol class="mt-6">
-      <li v-for="(step, i) in STEPS" :key="step.title" class="rise relative flex gap-4 pb-7 last:pb-0" :style="{ '--i': i + 3 }">
+      <li v-for="(step, i) in STEPS" :key="step" class="rise relative flex gap-4 pb-7 last:pb-0" :style="{ '--i': i + 3 }">
         <span
           class="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-accent/60 bg-paper font-mono text-xs font-medium text-accent shadow-[0_0_18px_-4px_rgb(var(--glow)/0.7)]"
         >
           0{{ i + 1 }}
         </span>
         <div class="pt-1.5">
-          <p class="font-display text-base font-semibold text-ink">{{ step.title }}</p>
-          <p class="mt-0.5 text-sm text-ink-soft">{{ step.body }}</p>
+          <p class="font-display text-base font-semibold text-ink">{{ $t(`flow.${step}t`) }}</p>
+          <p class="mt-0.5 text-sm text-ink-soft">{{ $t(`flow.${step}b`) }}</p>
         </div>
 
         <!-- the dashed line to the next step, with a packet travelling along it -->
@@ -38,7 +33,7 @@ const STEPS = [
     </ol>
 
     <div class="mt-6 flex items-center justify-between border-t border-rule pt-3 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
-      <span>Scale 1:1</span>
+      <span>{{ $t('flow.scale') }}</span>
       <span>Rev. 2026-12</span>
     </div>
   </aside>

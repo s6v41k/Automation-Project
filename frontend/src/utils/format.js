@@ -1,8 +1,10 @@
+import { currentLocale, t } from "../i18n";
+
 export function formatDuration(minutes) {
   if (minutes == null) return "—";
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  if (h === 0) return `${m} min`;
+  if (h === 0) return t("format.min", { m });
   if (m === 0) return `${h}h`;
   return `${h}h ${m}m`;
 }
@@ -10,13 +12,13 @@ export function formatDuration(minutes) {
 // "30 days" / "1 year" / null (a one-off purchase has no period).
 export function formatAccessPeriod(days) {
   if (days == null) return null;
-  if (days === 365) return "1 year";
-  return `${days} days`;
+  if (days === 365) return t("format.year");
+  return t("format.days", { n: days });
 }
 
 export function formatPrice(price) {
   if (price == null) return "—";
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR" }).format(price);
+  return new Intl.NumberFormat(currentLocale(), { style: "currency", currency: "EUR" }).format(price);
 }
 
 // 3725 -> "1:02:05", 95 -> "1:35": lesson lengths and player positions.
@@ -39,9 +41,9 @@ export function parseClock(text) {
 
 // The API sends UTC timestamps without a zone suffix; show them in the viewer's time.
 export function formatDateTime(isoUtc) {
-  return new Date(`${isoUtc}Z`).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return new Date(`${isoUtc}Z`).toLocaleString(currentLocale(), { dateStyle: "medium", timeStyle: "short" });
 }
 
 export function formatDay(isoUtc) {
-  return new Date(`${isoUtc}Z`).toLocaleDateString(undefined, { dateStyle: "medium" });
+  return new Date(`${isoUtc}Z`).toLocaleDateString(currentLocale(), { dateStyle: "medium" });
 }

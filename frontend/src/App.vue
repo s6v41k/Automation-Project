@@ -5,6 +5,7 @@ import ConsentBanner from "./components/ConsentBanner.vue";
 import ToastHost from "./components/ui/ToastHost.vue";
 import UserMenu from "./components/UserMenu.vue";
 import ThemeToggle from "./components/ui/ThemeToggle.vue";
+import LanguageSwitcher from "./components/ui/LanguageSwitcher.vue";
 import ChatWidget from "./components/help/ChatWidget.vue";
 import BlueprintBackdrop from "./components/ui/BlueprintBackdrop.vue";
 import { COMPANY, LEGAL_LINKS } from "./config/company";
@@ -19,12 +20,12 @@ const auth = useAuthStore();
       href="#main"
       class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[70] focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-on-accent"
     >
-      Skip to main content
+      {{ $t('common.skip') }}
     </a>
 
     <header class="sticky top-0 z-40 border-b border-rule bg-paper/70 backdrop-blur-xl">
       <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        <RouterLink to="/" class="flex shrink-0 items-center gap-2.5" aria-label="LoopCasts — home">
+        <RouterLink to="/" class="flex shrink-0 items-center gap-2.5" :aria-label="$t('nav.home')">
           <svg viewBox="0 0 32 32" class="h-7 w-7" aria-hidden="true">
             <rect width="32" height="32" rx="7" fill="#0e1f38" stroke="#3ddcff" stroke-opacity="0.7" />
             <path d="M11 8v15h6" fill="none" stroke="#3ddcff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
@@ -35,27 +36,28 @@ const auth = useAuthStore();
           </span>
         </RouterLink>
 
-        <nav aria-label="Main" class="flex items-center gap-3 whitespace-nowrap text-sm font-medium sm:gap-5">
+        <nav :aria-label="$t('nav.main')" class="flex items-center gap-3 whitespace-nowrap text-sm font-medium sm:gap-5">
           <RouterLink
             to="/"
             class="text-ink-soft transition-colors hover:text-ink"
             active-class="!text-accent"
             exact-active-class="!text-accent"
           >
-            Courses
+            {{ $t('nav.courses') }}
           </RouterLink>
           <RouterLink
             to="/help"
             class="hidden text-ink-soft transition-colors hover:text-ink sm:inline"
             active-class="!text-accent"
           >
-            Help
+            {{ $t('nav.help') }}
           </RouterLink>
+          <LanguageSwitcher />
           <ThemeToggle />
           <UserMenu v-if="auth.isAuthenticated" />
           <template v-else>
-            <RouterLink to="/register" class="text-ink-soft transition-colors hover:text-ink">Sign up</RouterLink>
-            <RouterLink to="/login" class="btn btn-primary !px-3 sm:!px-4">Log in</RouterLink>
+            <RouterLink to="/register" class="text-ink-soft transition-colors hover:text-ink">{{ $t('nav.signup') }}</RouterLink>
+            <RouterLink to="/login" class="btn btn-primary !px-3 sm:!px-4">{{ $t('nav.login') }}</RouterLink>
           </template>
         </nav>
       </div>
@@ -71,14 +73,14 @@ const auth = useAuthStore();
 
     <footer class="mt-16 border-t border-rule bg-paper-deep/60 py-10 text-sm text-muted">
       <div class="mx-auto max-w-6xl px-6">
-        <nav aria-label="Legal" class="flex flex-wrap justify-center gap-x-6 gap-y-2">
+        <nav :aria-label="$t('nav.legal')" class="flex flex-wrap justify-center gap-x-6 gap-y-2">
           <RouterLink
             v-for="link in LEGAL_LINKS"
             :key="link.to"
             :to="link.to"
             class="transition-colors hover:text-ink"
           >
-            {{ link.label }}
+            {{ $t(link.key) }}
           </RouterLink>
         </nav>
         <p class="mt-5 text-center font-mono text-xs">
@@ -87,9 +89,9 @@ const auth = useAuthStore();
             {{ COMPANY.supportEmail }}
           </a>
           &middot;
-          <RouterLink to="/help" class="transition-colors hover:text-ink">Help</RouterLink>
+          <RouterLink to="/help" class="transition-colors hover:text-ink">{{ $t('nav.help') }}</RouterLink>
           &middot;
-          <RouterLink to="/admin" class="transition-colors hover:text-ink">Staff</RouterLink>
+          <RouterLink to="/admin" class="transition-colors hover:text-ink">{{ $t('nav.staff') }}</RouterLink>
         </p>
       </div>
     </footer>

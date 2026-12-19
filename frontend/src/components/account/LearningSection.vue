@@ -19,8 +19,8 @@ const percent = (item) => Math.round((item.completed / item.total) * 100);
 
 <template>
   <section v-if="items.length" class="mt-10" aria-labelledby="learning-heading">
-    <p class="eyebrow">// Learning</p>
-    <h2 id="learning-heading" class="font-display mt-1 text-2xl font-bold text-ink">Continue learning</h2>
+    <p class="eyebrow">{{ $t("learning.eyebrow") }}</p>
+    <h2 id="learning-heading" class="font-display mt-1 text-2xl font-bold text-ink">{{ $t("learning.title") }}</h2>
 
     <ul class="mt-4 space-y-3">
       <li v-for="item in items" :key="item.course_id">
@@ -37,7 +37,7 @@ const percent = (item) => Math.round((item.completed / item.total) * 100);
               <span
                 class="h-1.5 flex-1 overflow-hidden rounded-full bg-rule"
                 role="progressbar"
-                :aria-label="`${item.title} progress`"
+                :aria-label="$t('learning.progress', { title: item.title })"
                 :aria-valuenow="percent(item)"
                 aria-valuemin="0"
                 aria-valuemax="100"

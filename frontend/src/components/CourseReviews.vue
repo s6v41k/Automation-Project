@@ -7,6 +7,7 @@ import { useToastStore } from "../stores/toast";
 import { formatDay } from "../utils/format";
 import StarRating from "./ui/StarRating.vue";
 import SwapText from "./ui/SwapText.vue";
+import { t } from "../i18n";
 
 // Reviews of one course: the average and a bar per star count, the latest
 // reviews, and (for someone who has started the course) a form to write theirs.
@@ -49,7 +50,7 @@ onMounted(async () => {
     await Promise.all([load(), loadMine()]);
     requestAnimationFrame(() => (bars.value = true));
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : "Could not load the reviews.";
+    error.value = err instanceof ApiError ? err.message : t("rev.loadFailed");
   } finally {
     loading.value = false;
   }
@@ -74,11 +75,11 @@ function startEditing() {
 async function save() {
   formError.value = "";
   if (!form.value.rating) {
-    formError.value = "Pick a number of stars first.";
+    formError.value = t("rev.pickStars");
     return;
   }
   if (form.value.author.trim().length < 2) {
-    formError.value = "Enter the name to show next to your review.";
+    formError.value = t("rev.needName");
     return;
   }
   saving.value = true;
@@ -88,32 +89,27 @@ async function save() {
       token: auth.token,
       body: { rating: form.value.rating, author: form.value.author, text: form.value.text },
     });
-    toasts.success(mine.value?.review ? "Your review is updated." : "Thanks, your review is up.");
+    toasts.success(mine.value?.review ? t("rev.updated") : t("rev.posted"));
     editing.value = false;
     await Promise.all([load(), loadMine()]);
     emit("changed");
   } catch (err) {
-    formError.value = err instanceof ApiError ? err.message : "Could not save your review.";
+    formError.value = err instanceof ApiError ? err.message : t("rev.saveFailed");
   } finally {
     saving.value = false;
   }
 }
 
-const REASONS = [
-  { value: "spam", label: "Spam" },
-  { value: "abuse", label: "Abusive" },
-  { value: "off_topic", label: "Off topic" },
-  { value: "other", label: "Other" },
-];
+const REASONS = ["spam", "abuse", "off_topic", "other"];
 
 async function report(review, reason) {
   try {
     await apiFetch(`/reviews/${review.id}/report`, { method: "POST", token: auth.token, body: { reason } });
     reported.value = new Set([...reported.value, review.id]);
     reporting.value = null;
-    toasts.success("Thanks, a member of staff will take a look.");
+    toasts.success(t("rev.reported"));
   } catch (err) {
-    formError.value = err instanceof ApiError ? err.message : "Could not send your report.";
+    formError.value = err instanceof ApiError ? err.message : t("rev.reportFailed");
     reporting.value = null;
   }
 }
@@ -127,23 +123,23 @@ async function remove() {
   confirmingRemove.value = false;
   try {
     await apiFetch(`/courses/${props.courseId}/review`, { method: "DELETE", token: auth.token });
-    toasts.success("Your review is removed.");
+    toasts.success(t("rev.removed"));
     editing.value = false;
     await Promise.all([load(), loadMine()]);
     emit("changed");
   } catch (err) {
-    formError.value = err instanceof ApiError ? err.message : "Could not remove your review.";
+    formError.value = err instanceof ApiError ? err.message : t("rev.removeFailed");
   }
 }
 </script>
 
 <template>
   <section aria-labelledby="reviews-heading">
-    <p class="eyebrow">// Reviews</p>
-    <h2 id="reviews-heading" class="font-display mt-1 text-2xl font-bold text-ink">What customers say</h2>
+    <p class="eyebrow">{{ $t("rev.eyebrow") }}</p>
+    <h2 id="reviews-heading" class="font-display mt-1 text-2xl font-bold text-ink">{{ $t("rev.title") }}</h2>
 
     <div v-if="loading" class="card mt-4 p-6" aria-busy="true">
-      <p class="sr-only" role="status">Loading reviews…</p>
+      <p class="sr-only" role="status">{{ $t('rev.loading') }}</p>
       <div class="skeleton h-10 w-40" />
       <div class="skeleton mt-4 h-24 w-full" />
     </div>
@@ -153,12 +149,12 @@ async function remove() {
       <div class="card ticks mt-4 grid gap-6 p-6 sm:grid-cols-[auto_1fr] sm:gap-10">
         <div class="text-center sm:text-left">
           <p class="font-display text-5xl font-bold text-ink">{{ data.average ?? "—" }}</p>
-          <StarRating :model-value="data.average ?? 0" size="h-5 w-5" class="mt-2" :label="data.average ? `${data.average} out of 5 stars` : 'No ratings yet'" />
+          <StarRating :model-value="data.average ?? 0" size="h-5 w-5" class="mt-2" :label="data.average ? $t('stars.outOf', { n: data.average }) : $t('rev.none')" />
           <p class="mt-2 font-mono text-xs text-muted">
-            {{ data.count === 0 ? "No ratings yet" : `${data.count} ${data.count === 1 ? "rating" : "ratings"}` }}
+            {{ data.count === 0 ? $t("rev.none") : $t(data.count === 1 ? "rev.ratingOne" : "rev.ratingMany", { n: data.count }) }}
           </p>
         </div>
-        <ul class="space-y-1.5 self-center" aria-label="Ratings by number of stars">
+        <ul class="space-y-1.5 self-center" :aria-label="$t('rev.byStars')">
           <li v-for="stars in [5, 4, 3, 2, 1]" :key="stars" class="flex items-center gap-3 font-mono text-xs text-muted">
             <span class="w-9 shrink-0">{{ stars }} ★</span>
             <span class="h-2 flex-1 overflow-hidden rounded-full bg-paper-deep">
@@ -175,35 +171,35 @@ async function remove() {
       <!-- your review -->
       <div class="card mt-4 p-6">
         <p v-if="!auth.isAuthenticated" class="text-sm text-ink-soft">
-          Watched this course?
-          <RouterLink :to="{ name: 'login', query: { redirect: `/courses/${props.courseId}` } }" class="link">Log in</RouterLink>
-          to leave a review.
+          {{ $t("rev.watchedA") }}
+          <RouterLink :to="{ name: 'login', query: { redirect: `/courses/${props.courseId}` } }" class="link">{{ $t("nav.login") }}</RouterLink>
+          {{ $t("rev.watchedB") }}
         </p>
         <p v-else-if="mine && !mine.can_review" class="text-sm text-ink-soft">
-          Reviews come from people who have started the course. Watch a lesson, then come back and tell others what you think.
+          {{ $t('rev.cantReview') }}
         </p>
         <Transition v-else-if="mine" name="step" mode="out-in">
           <form v-if="editing" key="form" class="space-y-4" novalidate @submit.prevent="save">
             <div>
-              <p class="label">Your rating</p>
-              <StarRating v-model="form.rating" editable label="Your rating" />
+              <p class="label">{{ $t("rev.yourRating") }}</p>
+              <StarRating v-model="form.rating" editable :label="$t('rev.yourRating')" />
             </div>
             <div>
-              <label for="review-author" class="label">Name shown next to it</label>
+              <label for="review-author" class="label">{{ $t('rev.nameLabel') }}</label>
               <input id="review-author" v-model="form.author" class="input sm:max-w-xs" maxlength="40" autocomplete="nickname" />
-              <p class="mt-1 text-xs text-muted">Public. A first name or a nickname is enough; please don't use your email address.</p>
+              <p class="mt-1 text-xs text-muted">{{ $t("rev.nameHint") }}</p>
             </div>
             <div>
-              <label for="review-text" class="label">Your thoughts <span class="text-muted">(optional)</span></label>
+              <label for="review-text" class="label">{{ $t('rev.thoughts') }} <span class="text-muted">{{ $t('rev.optional') }}</span></label>
               <textarea id="review-text" v-model="form.text" class="input min-h-24" maxlength="1000" rows="4" />
               <p class="mt-1 text-right font-mono text-xs text-muted">{{ form.text.length }}/1000</p>
             </div>
             <p v-if="formError" role="alert" class="notice notice-bad">{{ formError }}</p>
             <div class="flex flex-wrap items-center gap-3">
               <button type="submit" class="btn btn-primary btn-sm" :disabled="saving">
-                <SwapText :text="saving ? 'Saving…' : mine.review ? 'Save changes' : 'Post review'" />
+                <SwapText :text="saving ? $t('rev.saving') : mine.review ? $t('rev.saveChanges') : $t('rev.post')" />
               </button>
-              <button type="button" class="btn btn-ghost btn-sm" @click="editing = false">Cancel</button>
+              <button type="button" class="btn btn-ghost btn-sm" @click="editing = false">{{ $t('rev.cancel') }}</button>
               <button
                 v-if="mine.review"
                 type="button"
@@ -211,20 +207,20 @@ async function remove() {
                 :class="confirmingRemove ? 'btn-danger' : 'btn-ghost'"
                 @click="remove"
               >
-                {{ confirmingRemove ? "Click again to remove" : "Remove my review" }}
+                {{ confirmingRemove ? $t("rev.removeAgain") : $t("rev.remove") }}
               </button>
             </div>
           </form>
           <div v-else-if="mine.review" key="mine" class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p class="font-mono text-xs uppercase tracking-[0.16em] text-muted">Your review</p>
+              <p class="font-mono text-xs uppercase tracking-[0.16em] text-muted">{{ $t('rev.yourReview') }}</p>
               <StarRating :model-value="mine.review.rating" class="mt-1" />
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" @click="startEditing">Edit</button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="startEditing">{{ $t('rev.edit') }}</button>
           </div>
           <div v-else key="prompt" class="flex flex-wrap items-center justify-between gap-3">
-            <p class="text-sm text-ink-soft">You've started this course. How is it going?</p>
-            <button type="button" class="btn btn-primary btn-sm" @click="startEditing">Write a review</button>
+            <p class="text-sm text-ink-soft">{{ $t("rev.prompt") }}</p>
+            <button type="button" class="btn btn-primary btn-sm" @click="startEditing">{{ $t('rev.write') }}</button>
           </div>
         </Transition>
       </div>
@@ -241,31 +237,31 @@ async function remove() {
           <p v-if="r.text" class="mt-3 whitespace-pre-line text-sm text-ink-soft">{{ r.text }}</p>
           <div v-if="auth.isAuthenticated && r.id !== mine?.review?.id" class="mt-3 text-right text-xs">
             <Transition name="swap" mode="out-in">
-              <span v-if="reported.has(r.id)" key="done" class="text-muted">Reported</span>
+              <span v-if="reported.has(r.id)" key="done" class="text-muted">{{ $t('rev.reportedDone') }}</span>
               <span v-else-if="reporting === r.id" key="pick" class="inline-flex flex-wrap items-center justify-end gap-1.5">
-                <span class="text-muted">Why?</span>
+                <span class="text-muted">{{ $t("rev.why") }}</span>
                 <button
                   v-for="reason in REASONS"
-                  :key="reason.value"
+                  :key="reason"
                   type="button"
                   class="rounded-full border border-rule-strong px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-ink-soft transition hover:border-accent hover:text-ink"
-                  @click="report(r, reason.value)"
+                  @click="report(r, reason)"
                 >
-                  {{ reason.label }}
+                  {{ $t(`rev.r.${reason}`) }}
                 </button>
-                <button type="button" class="px-1 text-muted hover:text-ink" aria-label="Cancel report" @click="reporting = null">×</button>
+                <button type="button" class="px-1 text-muted hover:text-ink" :aria-label="$t('rev.cancelReport')" @click="reporting = null">×</button>
               </span>
               <button v-else key="link" type="button" class="text-muted underline-offset-2 hover:text-ink hover:underline" @click="reporting = r.id">
-                Report
+                {{ $t('rev.report') }}
               </button>
             </Transition>
           </div>
         </li>
       </ul>
-      <p v-else-if="data.count === 0" class="mt-4 text-sm text-muted">Be the first to review this course.</p>
+      <p v-else-if="data.count === 0" class="mt-4 text-sm text-muted">{{ $t('rev.first') }}</p>
 
       <button v-if="hasMore" type="button" class="btn btn-ghost btn-sm mt-3" :disabled="loadingMore" @click="more">
-        <SwapText :text="loadingMore ? 'Loading…' : `Show more (${data.count - data.items.length})`" />
+        <SwapText :text="loadingMore ? $t('rev.loadingMore') : $t('rev.more', { n: data.count - data.items.length })" />
       </button>
     </template>
   </section>

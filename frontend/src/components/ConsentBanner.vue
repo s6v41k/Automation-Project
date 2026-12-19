@@ -17,16 +17,15 @@ function dismiss() {
   <Transition name="notice-slide">
     <section
       v-if="visible"
-      aria-label="Cookie notice"
+      :aria-label="$t('cookie.label')"
       class="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-3xl rounded-xl border border-rule-strong bg-panel/85 shadow-2xl shadow-black/50 backdrop-blur-xl"
     >
       <div class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <p class="text-sm text-ink-soft">
-          We only use storage that's strictly necessary to run the site (it keeps you logged in). No analytics,
-          no advertising or tracking cookies, and nothing loaded from third parties.
-          <RouterLink to="/cookies" class="link font-medium">Cookie policy</RouterLink>
+          {{ $t("cookie.text") }}
+          <RouterLink to="/cookies" class="link font-medium">{{ $t("cookie.policy") }}</RouterLink>
         </p>
-        <button type="button" class="btn btn-primary shrink-0" @click="dismiss">Got it</button>
+        <button type="button" class="btn btn-primary shrink-0" @click="dismiss">{{ $t("cookie.ok") }}</button>
       </div>
     </section>
   </Transition>

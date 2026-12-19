@@ -5,6 +5,7 @@ import { useAuthStore } from "../../stores/auth";
 import { useShake } from "../../composables/motion";
 import SwapText from "../ui/SwapText.vue";
 import SuccessCheck from "../ui/SuccessCheck.vue";
+import { t } from "../../i18n";
 
 // A message to the team. Used on the Help page and, pre-filled, when the
 // assistant hands a question over (source="assistant").
@@ -39,10 +40,10 @@ async function onSubmit() {
   } catch (err) {
     error.value =
       err instanceof ApiError && err.status === 429
-        ? "You've sent a few messages already. Please try again in a while."
+        ? t("contact.tooMany")
         : err instanceof ApiError
           ? err.message
-          : "Could not send your message. Please try again.";
+          : t("contact.failed");
     shake();
   } finally {
     submitting.value = false;
@@ -54,17 +55,17 @@ async function onSubmit() {
   <div v-if="ticketId" role="status" class="flex items-start gap-4">
     <SuccessCheck size="h-12 w-12 shrink-0" />
     <div>
-      <p class="font-display text-lg font-bold text-ink">Message sent</p>
+      <p class="font-display text-lg font-bold text-ink">{{ $t('contact.sent') }}</p>
       <p class="mt-1 text-sm text-ink-soft">
-        Your ticket number is <span class="font-mono text-ink">#{{ ticketId }}</span>. We emailed a confirmation to
-        <span class="font-medium text-ink">{{ email }}</span> and will reply there.
+        {{ $t("contact.ticketA") }} <span class="font-mono text-ink">#{{ ticketId }}</span>. {{ $t("contact.ticketB") }}
+        <span class="font-medium text-ink">{{ email }}</span> {{ $t("contact.ticketC") }}
       </p>
     </div>
   </div>
 
   <form v-else ref="formEl" class="space-y-4" @submit.prevent="onSubmit">
     <div>
-      <label :for="`${idPrefix}-email`" class="label">Your email</label>
+      <label :for="`${idPrefix}-email`" class="label">{{ $t('contact.email') }}</label>
       <input
         :id="`${idPrefix}-email`"
         v-model="email"
@@ -73,10 +74,10 @@ async function onSubmit() {
         autocomplete="email"
         class="input mt-1"
       />
-      <p class="hint">We reply to this address.</p>
+      <p class="hint">{{ $t("contact.replyHint") }}</p>
     </div>
     <div>
-      <label :for="`${idPrefix}-subject`" class="label">Subject</label>
+      <label :for="`${idPrefix}-subject`" class="label">{{ $t('contact.subject') }}</label>
       <input
         :id="`${idPrefix}-subject`"
         v-model="subject"
@@ -88,7 +89,7 @@ async function onSubmit() {
       />
     </div>
     <div>
-      <label :for="`${idPrefix}-message`" class="label">Message</label>
+      <label :for="`${idPrefix}-message`" class="label">{{ $t('contact.message') }}</label>
       <textarea
         :id="`${idPrefix}-message`"
         v-model="message"
@@ -99,13 +100,13 @@ async function onSubmit() {
         class="input mt-1 resize-y"
       />
       <p class="hint">
-        Please don't include your password or a login code.
-        <span v-if="remaining < 500" class="font-mono">{{ remaining }} left</span>
+        {{ $t('contact.noPw') }}
+        <span v-if="remaining < 500" class="font-mono">{{ $t('contact.left', { n: remaining }) }}</span>
       </p>
     </div>
     <p v-if="error" role="alert" class="msg-error">{{ error }}</p>
     <button type="submit" :disabled="submitting" class="btn btn-primary">
-      <SwapText :text="submitting ? 'Sending…' : 'Send message'" />
+      <SwapText :text="submitting ? $t('contact.sending') : $t('contact.send')" />
     </button>
   </form>
 </template>

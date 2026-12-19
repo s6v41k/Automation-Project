@@ -19,7 +19,7 @@ const fill = computed(() => `${Math.max(0, Math.min(5, shown.value)) * 20}%`);
 
 <template>
   <!-- display: grey outlines underneath, accent stars on top, cut off at the value -->
-  <span v-if="!editable" class="relative inline-flex align-middle" role="img" :aria-label="label || `${modelValue} out of 5 stars`">
+  <span v-if="!editable" class="relative inline-flex align-middle" role="img" :aria-label="label || $t('stars.outOf', { n: modelValue })">
     <span class="inline-flex gap-0.5 text-rule-strong" aria-hidden="true">
       <svg v-for="n in 5" :key="n" viewBox="0 0 24 24" :class="size" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
         <path :d="STAR" />
@@ -32,12 +32,12 @@ const fill = computed(() => `${Math.max(0, Math.min(5, shown.value)) * 20}%`);
     </span>
   </span>
 
-  <span v-else class="inline-flex gap-1" role="group" :aria-label="label || 'Your rating'" @mouseleave="hover = 0">
+  <span v-else class="inline-flex gap-1" role="group" :aria-label="label || $t('stars.yours')" @mouseleave="hover = 0">
     <button
       v-for="n in 5"
       :key="n"
       type="button"
-      :aria-label="`${n} ${n === 1 ? 'star' : 'stars'}`"
+      :aria-label="$t(n === 1 ? 'stars.one' : 'stars.many', { n })"
       :aria-pressed="modelValue === n"
       class="star-btn rounded p-0.5 transition-transform duration-150 hover:scale-110 focus-visible:scale-110"
       :class="n <= shown ? 'text-amber' : 'text-rule-strong'"

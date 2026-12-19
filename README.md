@@ -174,6 +174,13 @@ endpoints — they don't duplicate any business logic.
   dashboard "Accounting"): one row per invoice dated in that month plus negative credit-note rows for refunds
   made in it (net, VAT, total, customer, VAT number, country, status, how it was paid). Cells that would run as
   spreadsheet formulas are neutralised, the file opens in Excel (BOM), and every download is audited.
+- **English, Dutch and French**: a language picker (EN / NL / FR) in the header, chosen from the browser's
+  language the first time and then remembered (`localStorage`). vue-i18n, messages in `frontend/src/i18n/*.json`,
+  English as the fallback; `npm run check:i18n` (also in CI) fails if a language lacks a message or changes a
+  placeholder. Translated: navigation, catalogue, course and lesson pages, reviews, sign-up and login, the account
+  page, help and the assistant's buttons. **Still English**: the staff dashboard, the legal documents (a note says
+  so), the help articles and messages that come from the server (error texts), and every email. Adding a
+  language means adding one JSON file and one entry in `src/i18n/index.js`.
 - **Light and dark theme**: a sun/moon button in the header. With no choice made the system setting decides;
   the choice is kept in this browser (`localStorage`). All colours are tokens in `frontend/src/style.css`
   (`:root[data-theme="light"]` overrides them) and `public/theme-init.js` sets the theme before the first

@@ -5,12 +5,12 @@ import { apiFetch, ApiError } from "../../api/client";
 import { useChatStore } from "../../stores/chat";
 import Icon from "../ui/Icon.vue";
 import ContactForm from "./ContactForm.vue";
+import { t } from "../../i18n";
 
 // The help assistant: a floating button and a small panel. It only knows the FAQ
 // (answers come from an n8n workflow + Gemini, see routers/support.py) and hands
 // anything else to a person through the contact form, pre-filled.
-const STARTERS = ["How much do the plans cost?", "Do plans renew automatically?", "How do I pay?"];
-const GREETING = "Hi! I'm an AI assistant. I can answer questions about plans, payment, refunds and your account.";
+const STARTERS = ["chat.starter1", "chat.starter2", "chat.starter3"];
 
 const chat = useChatStore();
 const route = useRoute();
@@ -46,8 +46,8 @@ async function send(text) {
   } catch (err) {
     error.value =
       err instanceof ApiError && err.status === 429
-        ? "You're sending messages quickly. Please wait a few minutes."
-        : "Something went wrong. Please try again.";
+        ? t("chat.fast")
+        : t("common.wrong");
   } finally {
     sending.value = false;
     scrollDown();
@@ -62,7 +62,7 @@ function openContact(index) {
 
 function contactMessage(index) {
   const question = [...messages.value.slice(0, index)].reverse().find((m) => m.role === "user");
-  return question ? `My question to the assistant:\n${question.content}\n\n` : "";
+  return question ? `${t("chat.contextQ")}\n${question.content}\n\n` : "";
 }
 
 function close() {
@@ -101,25 +101,24 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
         id="help-assistant"
         ref="panel"
         role="dialog"
-        aria-label="Help assistant"
+        :aria-label="$t('chat.panel')"
         class="card flex h-[min(34rem,calc(100vh-7rem))] w-[min(23rem,calc(100vw-2rem))] flex-col overflow-hidden bg-panel shadow-2xl shadow-black/60"
       >
         <header class="flex items-start justify-between gap-3 border-b border-rule px-4 py-3">
           <div>
-            <p class="font-display font-bold text-ink">Help assistant</p>
+            <p class="font-display font-bold text-ink">{{ $t('chat.panel') }}</p>
             <p class="mt-0.5 text-xs leading-snug text-muted">
-              AI: it can be wrong and only knows our FAQ. Your messages are processed by Google Gemini. Never share
-              passwords or codes.
-              <RouterLink to="/privacy" class="link">Privacy</RouterLink>
+              {{ $t("chat.disclaimer") }}
+              <RouterLink to="/privacy" class="link">{{ $t('chat.privacy') }}</RouterLink>
             </p>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm shrink-0" aria-label="Close assistant" @click="close">
+          <button type="button" class="btn btn-ghost btn-sm shrink-0" :aria-label="$t('chat.close')" @click="close">
             <Icon name="x" class="h-4 w-4" />
           </button>
         </header>
 
         <div ref="log" class="flex-1 space-y-3 overflow-y-auto px-4 py-4" role="log" aria-live="polite">
-          <p class="max-w-[85%] rounded-lg rounded-tl-sm bg-panel-2 px-3 py-2 text-sm text-ink-soft">{{ GREETING }}</p>
+          <p class="max-w-[85%] rounded-lg rounded-tl-sm bg-panel-2 px-3 py-2 text-sm text-ink-soft">{{ $t('chat.greeting') }}</p>
 
           <div v-if="!messages.length" class="flex flex-wrap gap-2">
             <button
@@ -127,9 +126,9 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
               :key="q"
               type="button"
               class="rounded-full border border-rule-strong px-3 py-1 text-xs text-ink-soft transition-colors hover:border-accent hover:text-accent"
-              @click="send(q)"
+              @click="send(t(q))"
             >
-              {{ q }}
+              {{ $t(q) }}
             </button>
           </div>
 
@@ -150,13 +149,13 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
                 class="btn btn-ghost btn-sm mt-2"
                 @click="openContact(i)"
               >
-                Message our team
+                {{ $t('chat.contactTeam') }}
               </button>
               <div v-if="contactFor === i" class="mt-3 rounded-lg border border-rule-strong bg-paper-deep p-3">
                 <ContactForm
                   source="assistant"
                   id-prefix="chat-contact"
-                  initial-subject="Question from the help assistant"
+                  :initial-subject="$t('chat.contactSubject')"
                   :initial-message="contactMessage(i)"
                 />
               </div>
@@ -164,14 +163,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
           </template>
 
           <p v-if="sending" class="flex w-14 items-center justify-center gap-1 rounded-lg bg-panel-2 px-3 py-3" role="status">
-            <span class="sr-only">The assistant is typing</span>
+            <span class="sr-only">{{ $t('chat.typing') }}</span>
             <span class="typing-dot" /><span class="typing-dot" style="--d: 0.15s" /><span class="typing-dot" style="--d: 0.3s" />
           </p>
           <p v-if="error" role="alert" class="msg-error text-sm">{{ error }}</p>
         </div>
 
         <form class="flex items-center gap-2 border-t border-rule p-3" @submit.prevent="send()">
-          <label for="chat-input" class="sr-only">Your question</label>
+          <label for="chat-input" class="sr-only">{{ $t('chat.yourQuestion') }}</label>
           <input
             id="chat-input"
             ref="inputEl"
@@ -179,10 +178,10 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
             type="text"
             maxlength="500"
             autocomplete="off"
-            placeholder="Ask a question…"
+            :placeholder="$t('chat.placeholder')"
             class="input"
           />
-          <button type="submit" class="btn btn-primary shrink-0 !px-3" :disabled="sending || !input.trim()" aria-label="Send">
+          <button type="submit" class="btn btn-primary shrink-0 !px-3" :disabled="sending || !input.trim()" :aria-label="$t('chat.send')">
             <Icon name="send" class="h-4 w-4" />
           </button>
         </form>
@@ -195,7 +194,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
       class="grid h-14 w-14 place-items-center rounded-full bg-accent text-on-accent shadow-lg shadow-accent/25 transition-transform duration-200 hover:scale-105 active:scale-95"
       :aria-expanded="chat.open"
       aria-controls="help-assistant"
-      :aria-label="chat.open ? 'Close help assistant' : 'Open help assistant'"
+      :aria-label="chat.open ? $t('chat.closeBtn') : $t('chat.openBtn')"
       @click="chat.open ? close() : chat.openChat()"
     >
       <Transition name="swap" mode="out-in">

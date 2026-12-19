@@ -26,7 +26,7 @@ defineProps({
       class="card ticks flex h-full flex-col p-6 hover:border-accent/60"
     >
       <div class="flex items-center justify-between gap-3 pr-9">
-        <span class="badge badge-accent">{{ course.level }}</span>
+        <span class="badge badge-accent">{{ $t(`level.${course.level}`, course.level) }}</span>
         <span v-if="course.rating_count" class="inline-flex items-center gap-1.5 font-mono text-xs text-ink-soft">
           <StarRating :model-value="course.rating_average" />
           {{ course.rating_average }}
@@ -41,10 +41,10 @@ defineProps({
       <!-- No per-course price: courses can't be bought one by one, only through a
            plan, so a price here would be one nobody can actually pay. -->
       <div class="mt-auto flex items-end justify-between gap-3 pt-6 font-mono text-xs text-muted">
-        <span>{{ course.num_videos ?? "—" }} videos · {{ formatDuration(course.total_duration) }}</span>
+        <span>{{ $t("catalog.videos", { n: course.num_videos ?? "—" }) }} · {{ formatDuration(course.total_duration) }}</span>
         <span class="inline-flex items-center gap-1 whitespace-nowrap text-sm font-medium text-accent">
           <span class="relative">
-            Open
+            {{ $t('catalog.open') }}
             <span
               class="absolute -bottom-0.5 left-0 h-px w-full origin-left scale-x-0 bg-accent transition-transform duration-300 group-hover:scale-x-100"
             />

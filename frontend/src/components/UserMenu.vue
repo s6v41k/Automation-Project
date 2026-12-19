@@ -61,8 +61,8 @@ watch(() => route.fullPath, () => close());
       >
         {{ initial }}
       </span>
-      <span class="sr-only sm:hidden">Account menu</span>
-      <span class="hidden max-w-[9rem] truncate sm:inline">{{ auth.user?.email ?? "Account" }}</span>
+      <span class="sr-only sm:hidden">{{ $t('menu.account') }}</span>
+      <span class="hidden max-w-[9rem] truncate sm:inline">{{ auth.user?.email ?? $t('menu.accountFallback') }}</span>
       <Icon name="chevron" :class="['h-4 w-4 transition-transform duration-300', open && 'rotate-180']" />
     </button>
 
@@ -73,13 +73,13 @@ watch(() => route.fullPath, () => close());
         class="absolute right-0 top-full z-30 mt-2 w-60 origin-top-right rounded-lg border border-rule-strong bg-panel-2 p-1.5 shadow-2xl shadow-black/50"
       >
         <p class="truncate px-3 pb-2 pt-1.5 font-mono text-[11px] uppercase tracking-wider text-muted">
-          Signed in as {{ auth.user?.email }}
+          {{ $t('menu.signedIn', { email: auth.user?.email }) }}
         </p>
         <RouterLink
           v-for="item in [
-            { to: '/account', label: 'My account', icon: 'user' },
-            { to: '/account#plans', label: 'Plans & orders', icon: 'copy' },
-            { to: '/account#data', label: 'Your data & privacy', icon: 'download' },
+            { to: '/account', label: $t('menu.myAccount'), icon: 'user' },
+            { to: '/account#plans', label: $t('menu.plans'), icon: 'copy' },
+            { to: '/account#data', label: $t('menu.data'), icon: 'download' },
           ]"
           :key="item.to"
           :to="item.to"
@@ -90,12 +90,12 @@ watch(() => route.fullPath, () => close());
         </RouterLink>
         <RouterLink v-if="auth.user?.is_staff" to="/admin" class="menu-item">
           <Icon name="lock" class="h-4 w-4 text-accent" />
-          Ops dashboard
+          {{ $t('menu.ops') }}
         </RouterLink>
         <div class="my-1 border-t border-rule" />
         <button type="button" class="menu-item w-full text-left" @click="logout">
           <Icon name="logout" class="h-4 w-4 text-accent" />
-          Log out
+          {{ $t('menu.logout') }}
         </button>
       </div>
     </Transition>

@@ -7,6 +7,7 @@ import AuthCard from "../components/ui/AuthCard.vue";
 import SuccessCheck from "../components/ui/SuccessCheck.vue";
 import SwapText from "../components/ui/SwapText.vue";
 import Icon from "../components/ui/Icon.vue";
+import { t } from "../i18n";
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -19,9 +20,9 @@ const submitting = ref(false);
 const card = computed(
   () =>
     ({
-      confirm: { eyebrow: "// Email preferences", title: "Stop these emails?" },
-      done: { eyebrow: "// Email preferences", title: "You're unsubscribed" },
-      invalid: { eyebrow: "// Email preferences", title: "This link doesn't work" },
+      confirm: { eyebrow: t("unsub.eyebrow"), title: t("unsub.confirmTitle") },
+      done: { eyebrow: t("unsub.eyebrow"), title: t("unsub.doneTitle") },
+      invalid: { eyebrow: t("unsub.eyebrow"), title: t("unsub.invalidTitle") },
     })[status.value]
 );
 
@@ -37,7 +38,7 @@ async function confirm() {
     if (err instanceof ApiError && err.status === 401) {
       status.value = "invalid";
     } else {
-      error.value = "Something went wrong. Please try again.";
+      error.value = t("common.wrong");
     }
   } finally {
     submitting.value = false;
@@ -50,30 +51,28 @@ async function confirm() {
     <Transition name="step" mode="out-in">
       <div v-if="status === 'confirm'" key="confirm">
         <p class="text-sm text-ink-soft">
-          We'll stop emailing you before your plan ends, when you pause a course, and about new courses. You'll still get emails you need — login codes, invoices
-          and security notices. You can turn them back on any time in your account.
+          {{ $t("unsub.confirmText") }}
         </p>
         <p v-if="error" role="alert" class="msg-error mt-4">{{ error }}</p>
         <button type="button" :disabled="submitting" class="btn btn-primary mt-7 w-full" @click="confirm">
-          <SwapText :text="submitting ? 'Working…' : 'Unsubscribe'" />
+          <SwapText :text="submitting ? $t('unsub.working') : $t('unsub.button')" />
         </button>
       </div>
 
       <div v-else-if="status === 'done'" key="done">
         <SuccessCheck />
         <p class="mt-3 text-sm text-ink-soft" role="status">
-          We won't send you reminder or new-course emails any more. Plans don't renew automatically, so nothing will be
-          charged either way.
+          {{ $t("unsub.doneText") }}
         </p>
-        <RouterLink to="/" class="btn btn-ghost mt-6 w-full">Back to LoopCasts</RouterLink>
+        <RouterLink to="/" class="btn btn-ghost mt-6 w-full">{{ $t('common.backHome') }}</RouterLink>
       </div>
 
       <div v-else key="invalid">
         <Icon name="warn" class="h-9 w-9 text-amber" />
         <p class="mt-3 text-sm text-ink-soft">
-          It may be incomplete or out of date. Log in and switch these emails off in your account instead.
+          {{ $t('unsub.invalidText') }}
         </p>
-        <RouterLink to="/account#preferences" class="btn btn-ghost mt-6 w-full">Go to my account</RouterLink>
+        <RouterLink to="/account#preferences" class="btn btn-ghost mt-6 w-full">{{ $t('unsub.toAccount') }}</RouterLink>
       </div>
     </Transition>
   </AuthCard>

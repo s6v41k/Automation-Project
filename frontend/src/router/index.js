@@ -1,6 +1,7 @@
-import { nextTick } from "vue";
+import { nextTick, watch } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "../stores/auth";
+import { i18n, t } from "../i18n";
 import { rememberInvite } from "../utils/invite";
 
 const router = createRouter({
@@ -154,8 +155,17 @@ router.beforeEach((to) => {
 
 // A page title per route: it's what a screen reader announces on navigation
 // and what shows in tabs/history/bookmarks.
+function titleFor(route) {
+  const key = `title.${String(route.name)}`;
+  const title = i18n.global.te(key) ? t(key) : route.meta.title;
+  return title ? `${title} · LoopCasts` : "LoopCasts";
+}
+watch(i18n.global.locale, () => {
+  document.title = titleFor(router.currentRoute.value);
+});
+
 router.afterEach((to, from) => {
-  document.title = to.meta.title ? `${to.meta.title} · LoopCasts` : "LoopCasts";
+  document.title = titleFor(to);
   // After a navigation, move keyboard / screen-reader focus to the new page's
   // content (not on first load, and not for same-page hash links).
   if (from.name && to.path !== from.path) {

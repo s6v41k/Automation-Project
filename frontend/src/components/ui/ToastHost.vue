@@ -55,7 +55,7 @@ onBeforeUnmount(() => timers.forEach((t) => clearTimeout(t)));
         <button
           type="button"
           class="rounded p-1 text-muted transition-colors hover:text-ink"
-          aria-label="Dismiss notification"
+          :aria-label="$t('toast.dismiss')"
           @click="toasts.dismiss(toast.id)"
         >
           <Icon name="x" class="h-4 w-4" />

@@ -9,6 +9,7 @@ import { confettiBurst } from "../utils/confetti";
 import Icon from "./ui/Icon.vue";
 import SuccessCheck from "./ui/SuccessCheck.vue";
 import SwapText from "./ui/SwapText.vue";
+import { t } from "../i18n";
 
 // Shown once every lesson of a course is done: claim the certificate (type the name
 // to print on it), then download it or share its verification link.
@@ -45,11 +46,11 @@ async function claim() {
       token: auth.token,
       body: { name: name.value },
     });
-    toasts.success("Certificate issued.");
+    toasts.success(t("cert.issued"));
     await nextTick();
     if (badge.value) confettiBurst(badge.value);
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : "Could not issue the certificate. Please try again.";
+    error.value = err instanceof ApiError ? err.message : t("cert.issueFailed");
     shake();
   } finally {
     submitting.value = false;
@@ -62,7 +63,7 @@ async function download() {
   try {
     await downloadCertificate(certificate.value.code);
   } catch (err) {
-    error.value = err instanceof ApiError ? err.message : "Could not download the certificate.";
+    error.value = err instanceof ApiError ? err.message : t("certs.failed");
   } finally {
     downloading.value = false;
   }
@@ -71,24 +72,24 @@ async function download() {
 
 <template>
   <section v-if="!loading" class="card ticks p-6" aria-labelledby="cert-heading">
-    <p class="eyebrow">// Certificate</p>
+    <p class="eyebrow">{{ $t("cert.eyebrow") }}</p>
 
     <div v-if="certificate" class="mt-3 flex items-start gap-4">
       <div ref="badge" class="shrink-0"><SuccessCheck size="h-12 w-12" /></div>
       <div class="min-w-0">
-        <h2 id="cert-heading" class="font-display text-xl font-bold text-ink">Your certificate</h2>
+        <h2 id="cert-heading" class="font-display text-xl font-bold text-ink">{{ $t("cert.yours") }}</h2>
         <p class="mt-1 text-sm text-ink-soft">
-          Issued to <span class="font-medium text-ink">{{ certificate.name }}</span>
+          {{ $t("cert.issuedTo") }} <span class="font-medium text-ink">{{ certificate.name }}</span>
           <span class="font-mono text-xs text-muted"> · {{ certificate.code }}</span>
         </p>
         <div class="mt-4 flex flex-wrap gap-3">
           <button type="button" class="btn btn-primary" :disabled="downloading" @click="download">
             <Icon name="download" class="h-4 w-4" />
-            Download PDF
+            {{ $t('cert.download') }}
           </button>
           <button type="button" class="btn btn-ghost" @click="copyVerificationLink(certificate.url)">
             <Icon name="copy" class="h-4 w-4" />
-            Copy verification link
+            {{ $t('cert.copyLink') }}
           </button>
         </div>
         <p v-if="error" role="alert" class="msg-error mt-3">{{ error }}</p>
@@ -96,9 +97,9 @@ async function download() {
     </div>
 
     <form v-else ref="formEl" class="mt-3" @submit.prevent="claim">
-      <h2 id="cert-heading" class="font-display text-xl font-bold text-ink">You finished the course</h2>
-      <p class="mt-1 text-sm text-ink-soft">Claim your certificate of completion.</p>
-      <label for="cert-name" class="label mt-4 block">Name on the certificate</label>
+      <h2 id="cert-heading" class="font-display text-xl font-bold text-ink">{{ $t("cert.finished") }}</h2>
+      <p class="mt-1 text-sm text-ink-soft">{{ $t("cert.claim") }}</p>
+      <label for="cert-name" class="label mt-4 block">{{ $t('cert.nameLabel') }}</label>
       <input
         id="cert-name"
         v-model="name"
@@ -110,11 +111,11 @@ async function download() {
         class="input mt-1 max-w-md"
       />
       <p class="hint max-w-md">
-        It's printed on the certificate, and shown to anyone you give the verification link or code to.
+        {{ $t("cert.nameHint") }}
       </p>
       <p v-if="error" role="alert" class="msg-error mt-3">{{ error }}</p>
       <button type="submit" :disabled="submitting" class="btn btn-primary mt-4">
-        <SwapText :text="submitting ? 'Issuing…' : 'Get my certificate'" />
+        <SwapText :text="submitting ? $t('cert.issuing') : $t('cert.get')" />
       </button>
     </form>
   </section>

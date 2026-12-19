@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "../stores/auth";
 import { useFavoritesStore } from "../stores/favorites";
 import { useToastStore } from "../stores/toast";
+import { t } from "../i18n";
 
 // A heart that saves a course for later. Signed out, it asks you to log in first
 // and brings you back to this page.
@@ -24,7 +25,7 @@ onMounted(() => favorites.load());
 
 async function toggle() {
   if (!auth.isAuthenticated) {
-    toasts.info("Log in to save courses.");
+    toasts.info(t("fav.login"));
     router.push({ name: "login", query: { redirect: route.fullPath } });
     return;
   }
@@ -34,9 +35,9 @@ async function toggle() {
       popping.value = true;
       setTimeout(() => (popping.value = false), 450);
     }
-    toasts.success(saved ? "Saved. Find it under “Saved” in the catalogue." : "Removed from your saved courses.");
+    toasts.success(saved ? t("fav.saved") : t("fav.removed"));
   } catch {
-    toasts.info("Couldn't save that. Please try again.");
+    toasts.info(t("fav.failed"));
   }
 }
 </script>
@@ -45,7 +46,7 @@ async function toggle() {
   <button
     type="button"
     :aria-pressed="favorites.has(courseId)"
-    :aria-label="`${favorites.has(courseId) ? 'Remove from saved' : 'Save for later'}${title ? ': ' + title : ''}`"
+    :aria-label="`${favorites.has(courseId) ? $t('fav.remove') : $t('fav.save')}${title ? ': ' + title : ''}`"
     class="fav inline-flex items-center gap-2 rounded-full border border-transparent p-1.5 text-muted transition hover:text-ink focus-visible:text-ink"
     :class="[favorites.has(courseId) && '!text-danger', label && 'border-rule-strong px-3.5 py-1.5 font-mono text-xs uppercase tracking-wider']"
     @click.stop.prevent="toggle"
@@ -53,7 +54,7 @@ async function toggle() {
     <svg viewBox="0 0 24 24" class="h-5 w-5 transition-transform duration-200" :class="popping && 'fav-pop'" :fill="favorites.has(courseId) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
       <path d="M12 20.5s-7.5-4.6-9.2-9.6C1.7 7.600 3.700 4.500 7 4.500c2 0 3.400 1.100 5 3 1.600-1.900 3-3 5-3 3.300 0 5.300 3.100 4.200 6.400-1.700 5-9.200 9.600-9.200 9.600Z" />
     </svg>
-    <span v-if="label">{{ favorites.has(courseId) ? "Saved" : "Save" }}</span>
+    <span v-if="label">{{ favorites.has(courseId) ? $t("fav.savedWord") : $t("fav.saveWord") }}</span>
   </button>
 </template>
 

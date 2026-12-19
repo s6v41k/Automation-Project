@@ -8,6 +8,7 @@ import { confettiBurst } from "../utils/confetti";
 import { formatClock } from "../utils/format";
 import CertificatePanel from "../components/CertificatePanel.vue";
 import Icon from "../components/ui/Icon.vue";
+import { t } from "../i18n";
 
 const props = defineProps({
   id: { type: [String, Number], required: true },
@@ -77,11 +78,11 @@ async function setCompleted(done, { auto = false } = {}) {
   flush({ completed: done });
   if (!done) return;
   if (outline.value.length && doneCount.value === outline.value.length) {
-    toast.success("Course complete — well done!");
+    toast.success(t("learn.done"));
     await nextTick();
     confettiBurst(completeBtn.value || { x: window.innerWidth / 2, y: window.innerHeight / 3 });
   } else if (!auto) {
-    toast.success("Lesson marked as complete");
+    toast.success(t("learn.lessonDone"));
   }
 }
 
@@ -129,7 +130,7 @@ async function load() {
       courseTitle.value = course.title;
     }
     if (!outline.value.length) {
-      error.value = "This course has no lessons yet.";
+      error.value = t("learn.noLessons");
       return;
     }
     if (!props.lessonId) {
@@ -145,7 +146,7 @@ async function load() {
     lastSaveAt = Date.now();
   } catch (err) {
     if (err instanceof ApiError && err.status === 403) noAccess.value = true;
-    else error.value = err instanceof ApiError ? err.message : "Could not load this lesson.";
+    else error.value = err instanceof ApiError ? err.message : t("learn.loadFailed");
   } finally {
     if (mine === loadToken) loading.value = false;
   }
@@ -172,17 +173,16 @@ onBeforeUnmount(() => {
   <div class="mx-auto max-w-6xl px-6 py-10">
     <RouterLink :to="`/courses/${props.id}`" class="link inline-flex items-center gap-1.5 text-sm no-underline">
       <Icon name="arrow-left" class="h-4 w-4" />
-      {{ courseTitle || "Back to course" }}
+      {{ courseTitle || $t("learn.backToCourse") }}
     </RouterLink>
 
     <p v-if="noAccess" class="card ticks mt-8 max-w-xl p-6 text-ink-soft" role="alert">
-      <span class="font-display block text-xl font-bold text-ink">You need an active plan to watch</span>
+      <span class="font-display block text-xl font-bold text-ink">{{ $t('learn.needPlan') }}</span>
       <span class="mt-2 block text-sm">
-        The course outline is open to everyone, the videos are for customers with an active plan. Plans don't renew
-        automatically.
+        {{ $t("learn.needPlanText") }}
       </span>
       <RouterLink to="/account#plans" class="btn btn-primary mt-4">
-        Choose a plan
+        {{ $t('catalog.choosePlan') }}
         <Icon name="arrow-right" class="h-4 w-4" />
       </RouterLink>
     </p>
@@ -190,9 +190,9 @@ onBeforeUnmount(() => {
 
     <div v-else class="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <!-- player and lesson text -->
-      <section aria-label="Lesson">
+      <section :aria-label="$t('learn.lesson')">
         <template v-if="loading || !lesson">
-          <p class="sr-only" role="status">Loading…</p>
+          <p class="sr-only" role="status">{{ $t('course.loading') }}</p>
           <div class="skeleton aspect-video w-full" />
           <div class="skeleton mt-6 h-8 w-2/3" />
           <div class="skeleton mt-4 h-16 w-full" />
@@ -216,18 +216,18 @@ onBeforeUnmount(() => {
             />
             <div v-else class="flex aspect-video flex-col items-center justify-center gap-3 p-6 text-center">
               <Icon name="play" class="h-10 w-10 text-muted" />
-              <p class="font-display text-lg font-bold text-ink">Video not uploaded yet</p>
+              <p class="font-display text-lg font-bold text-ink">{{ $t('learn.noVideo') }}</p>
               <p class="max-w-sm text-sm text-muted">
-                This lesson is part of the course but its video hasn't been added. You can still mark it as complete.
+                {{ $t("learn.noVideoText") }}
               </p>
             </div>
           </div>
 
           <p v-if="resumedAt" class="mt-3 font-mono text-xs text-muted" role="status">
-            // resumed at {{ formatClock(resumedAt) }}
+            {{ $t('learn.resumed', { time: formatClock(resumedAt) }) }}
           </p>
 
-          <p class="eyebrow mt-6">// Lesson {{ lesson.position }} of {{ outline.length }}</p>
+          <p class="eyebrow mt-6">{{ $t("learn.lessonOf", { n: lesson.position, total: outline.length }) }}</p>
           <h1 class="font-display mt-1 text-3xl font-bold leading-tight tracking-tight text-ink">
             {{ lesson.title }}
           </h1>
@@ -243,15 +243,15 @@ onBeforeUnmount(() => {
               @click="setCompleted(!isDone(lesson.id))"
             >
               <Icon v-if="isDone(lesson.id)" name="check" class="h-4 w-4" />
-              {{ isDone(lesson.id) ? "Completed" : "Mark as complete" }}
+              {{ isDone(lesson.id) ? $t("learn.completed") : $t("learn.markDone") }}
             </button>
             <RouterLink v-if="prevLesson" :to="lessonRoute(prevLesson)" class="btn btn-ghost">
-              <Icon name="arrow-left" class="h-4 w-4" /> Previous
+              <Icon name="arrow-left" class="h-4 w-4" /> {{ $t("learn.prev") }}
             </RouterLink>
             <RouterLink v-if="nextLesson" :to="lessonRoute(nextLesson)" class="btn btn-ghost">
-              Next lesson <Icon name="arrow-right" class="h-4 w-4" />
+              {{ $t("learn.next") }} <Icon name="arrow-right" class="h-4 w-4" />
             </RouterLink>
-            <RouterLink v-else :to="`/courses/${props.id}`" class="btn btn-ghost">Back to course</RouterLink>
+            <RouterLink v-else :to="`/courses/${props.id}`" class="btn btn-ghost">{{ $t('learn.backToCourse') }}</RouterLink>
           </div>
 
           <CertificatePanel v-if="courseDone" :course-id="Number(props.id)" class="mt-8" />
@@ -259,16 +259,16 @@ onBeforeUnmount(() => {
       </section>
 
       <!-- course outline with progress -->
-      <aside aria-label="Course lessons" class="lg:sticky lg:top-24 lg:self-start">
+      <aside :aria-label="$t('learn.outline')" class="lg:sticky lg:top-24 lg:self-start">
         <div class="card ticks p-5">
           <div class="flex items-baseline justify-between">
-            <h2 class="font-display text-lg font-bold text-ink">Lessons</h2>
+            <h2 class="font-display text-lg font-bold text-ink">{{ $t("course.lessons") }}</h2>
             <p class="font-mono text-xs text-muted">{{ doneCount }} / {{ outline.length }} · {{ percent }}%</p>
           </div>
           <div
             class="mt-3 h-1.5 overflow-hidden rounded-full bg-rule"
             role="progressbar"
-            aria-label="Course progress"
+            :aria-label="$t('learn.progress')"
             :aria-valuenow="percent"
             aria-valuemin="0"
             aria-valuemax="100"
@@ -290,7 +290,7 @@ onBeforeUnmount(() => {
                 >
                   <Icon v-if="isDone(l.id)" name="check" class="h-3 w-3" />
                   <template v-else>{{ l.position }}</template>
-                  <span v-if="isDone(l.id)" class="sr-only">Completed</span>
+                  <span v-if="isDone(l.id)" class="sr-only">{{ $t('learn.completed') }}</span>
                 </span>
                 <span class="min-w-0 flex-1 leading-snug">{{ l.title }}</span>
                 <span class="shrink-0 font-mono text-xs text-muted">{{ formatClock(l.duration_seconds) }}</span>
