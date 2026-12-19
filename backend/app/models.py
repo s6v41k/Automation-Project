@@ -73,6 +73,9 @@ class User(Base):
     # Staff may open the ops dashboard with their own login. Granted from the
     # command line only (python -m app.staff grant <email>), never through the site.
     is_staff: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # "admin" (everything) or "support" (customers, reviews, reminders; no catalogue, promo codes,
+    # payment matching or refunds). Only meaningful for staff; see deps.admin_actor.
+    staff_role: Mapped[str] = mapped_column(String(10), nullable=False, default="admin", server_default="admin")
     # Set for a colleague who joined someone's team licence: their access follows
     # that account's plan (app/team.py). A plain number, no foreign key: the owner's
     # deletion clears it by hand (routers/account.py).

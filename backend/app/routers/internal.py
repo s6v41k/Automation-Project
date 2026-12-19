@@ -7,7 +7,7 @@ from app import audit
 from app.billing import settle_invoice
 from app.config import FRONTEND_URL, GRACE_PERIOD_DAYS
 from app.database import get_db
-from app.deps import staff_actor
+from app.deps import admin_actor, staff_actor
 from app.metrics import (
     accounts_deactivated_total,
     accounts_expiring_gauge,
@@ -135,7 +135,7 @@ def payment_candidates(payment_id: int, db: Session = Depends(get_db)):
 
 @router.post("/payments/{payment_id}/match")
 def match_payment(
-    payment_id: int, payload: MatchPaymentRequest, db: Session = Depends(get_db), actor: str = Depends(staff_actor)
+    payment_id: int, payload: MatchPaymentRequest, db: Session = Depends(get_db), actor: str = Depends(admin_actor)
 ):
     txn = db.query(BankTransaction).filter(BankTransaction.id == payment_id).first()
     if not txn:

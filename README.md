@@ -226,6 +226,11 @@ endpoints — they don't duplicate any business logic.
   to the `audit_log` table with who did it (`staff:<email>`, `automation` or `cli`) and shows at the bottom
   of the dashboard. The dashboard also has a **Customers** section: search by email, give a customer 7, 30,
   90 or 365 more days, switch an account on or off.
+  **Roles**: staff are `admin` or `support`. Grant with `python -m app.staff grant you@example.com support`
+  (no role means admin; existing staff became admins). Support can look after customers (search, extend,
+  switch on/off, see their invoices), moderate reviews and send course reminders; changing the catalogue or
+  promo codes, uploading videos, matching payments and refunds need an admin (403 otherwise, and the
+  dashboard hides them). The automation key counts as admin.
 - **Catalogue management**: the `/admin` dashboard has a "Courses and lessons" section:
   create a course (always a draft), edit lessons (title, length `m:ss`, video URL, summary), reorder
   and delete them, then publish or retire the course. A course can't be published without lessons;

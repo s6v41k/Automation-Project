@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app import audit
 from app.database import get_db
-from app.deps import staff_actor
+from app.deps import admin_actor, staff_actor
 from app.models import PromoCode
 from app.promo import normalise
 
@@ -72,7 +72,7 @@ def list_promos(db: Session = Depends(get_db)):
 
 
 @router.post("/promos", response_model=PromoOut, status_code=status.HTTP_201_CREATED)
-def create_promo(payload: PromoIn, db: Session = Depends(get_db), actor: str = Depends(staff_actor)):
+def create_promo(payload: PromoIn, db: Session = Depends(get_db), actor: str = Depends(admin_actor)):
     promo = PromoCode(**payload.model_dump())
     db.add(promo)
     try:
@@ -87,7 +87,7 @@ def create_promo(payload: PromoIn, db: Session = Depends(get_db), actor: str = D
 
 
 @router.patch("/promos/{promo_id}", response_model=PromoOut)
-def update_promo(promo_id: int, payload: PromoPatch, db: Session = Depends(get_db), actor: str = Depends(staff_actor)):
+def update_promo(promo_id: int, payload: PromoPatch, db: Session = Depends(get_db), actor: str = Depends(admin_actor)):
     promo = db.get(PromoCode, promo_id)
     if not promo:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Code not found")

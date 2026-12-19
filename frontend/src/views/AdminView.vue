@@ -27,6 +27,8 @@ const visiblePayments = computed(() =>
   showAllPayments.value ? ops.unmatched : ops.unmatched.slice(0, PAYMENTS_SHOWN),
 );
 const actionError = ref(null);
+// Support staff can look after customers; the catalogue, promo codes, payment matching and refunds are for admins.
+const isAdmin = computed(() => auth.user?.staff_role === "admin");
 
 // What to show: sign-in prompt, a moment of loading, "not staff", or the dashboard.
 const gate = computed(() => {
@@ -110,7 +112,10 @@ const match = (paymentId, invoice) =>
             Read/write view over the same <code class="font-mono text-ink">/internal</code> endpoints the n8n automation calls.
           </p>
         </div>
-        <p class="font-mono text-xs text-muted">Signed in as {{ auth.user.email }}</p>
+        <p class="font-mono text-xs text-muted">
+          Signed in as {{ auth.user.email }}
+          <span class="badge ml-1" :class="isAdmin ? 'badge-accent' : 'badge-muted'">{{ auth.user.staff_role }}</span>
+        </p>
       </div>
 
       <div v-if="ops.loading" class="mt-10 space-y-6" aria-busy="true">
@@ -122,6 +127,10 @@ const match = (paymentId, invoice) =>
 
       <div v-else class="mt-10 space-y-14">
         <p v-if="actionError" role="alert" class="notice notice-bad">{{ actionError }}</p>
+        <p v-if="!isAdmin" role="status" class="notice">
+          You're signed in as support: you can look after customers and reviews. Changing the catalogue or promo codes,
+          matching payments and refunds need an admin.
+        </p>
 
         <!-- expiring -->
         <section aria-labelledby="expiring-heading">
@@ -256,6 +265,7 @@ const match = (paymentId, invoice) =>
                             <span class="ml-1 badge badge-muted">{{ c.status }}</span>
                           </span>
                           <button
+                            v-if="isAdmin"
                             type="button"
                             :disabled="busyId === p.id"
                             class="btn btn-primary btn-sm"
@@ -284,9 +294,9 @@ const match = (paymentId, invoice) =>
           </button>
         </section>
 
-        <CatalogueManager />
+        <CatalogueManager v-if="isAdmin" />
         <UsersManager />
-        <PromoManager />
+        <PromoManager v-if="isAdmin" />
         <ReminderPanel />
         <ReviewModerator />
         <AuditLog />

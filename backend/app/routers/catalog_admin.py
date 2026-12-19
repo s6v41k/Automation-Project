@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.config import MAX_VIDEO_MB, VIDEO_DIR
 from app.database import get_db
-from app.deps import staff_actor
+from app.deps import admin_actor, staff_actor
 from app.models import Course, CourseStatus, Lesson, LessonProgress
 from app.views import recent_views, view_totals
 
@@ -208,7 +208,7 @@ def list_all_courses(db: Session = Depends(get_db)):
 
 
 @router.post("/courses", response_model=CourseAdminOut, status_code=status.HTTP_201_CREATED)
-def create_course(payload: CourseIn, db: Session = Depends(get_db), actor: str = Depends(staff_actor)):
+def create_course(payload: CourseIn, db: Session = Depends(get_db), actor: str = Depends(admin_actor)):
     """New courses start as drafts: invisible to customers until published."""
     course = Course(
         title=payload.title, level=payload.level, price=payload.price, status=CourseStatus.draft
@@ -223,7 +223,7 @@ def create_course(payload: CourseIn, db: Session = Depends(get_db), actor: str =
 
 @router.patch("/courses/{course_id}", response_model=CourseAdminOut)
 def update_course(
-    course_id: int, payload: CoursePatch, db: Session = Depends(get_db), actor: str = Depends(staff_actor)
+    course_id: int, payload: CoursePatch, db: Session = Depends(get_db), actor: str = Depends(admin_actor)
 ):
     course = _course_or_404(db, course_id)
     data = payload.model_dump(exclude_unset=True)
@@ -252,7 +252,7 @@ def list_course_lessons(course_id: int, db: Session = Depends(get_db)):
 
 @router.post("/courses/{course_id}/lessons", response_model=LessonAdminOut, status_code=status.HTTP_201_CREATED)
 def add_lesson(
-    course_id: int, payload: LessonIn, db: Session = Depends(get_db), actor: str = Depends(staff_actor)
+    course_id: int, payload: LessonIn, db: Session = Depends(get_db), actor: str = Depends(admin_actor)
 ):
     course = _course_or_404(db, course_id)
     last = db.query(func.max(Lesson.position)).filter(Lesson.course_id == course_id).scalar() or 0
@@ -275,7 +275,7 @@ def add_lesson(
 
 @router.patch("/lessons/{lesson_id}", response_model=LessonAdminOut)
 def update_lesson(
-    lesson_id: int, payload: LessonPatch, db: Session = Depends(get_db), actor: str = Depends(staff_actor)
+    lesson_id: int, payload: LessonPatch, db: Session = Depends(get_db), actor: str = Depends(admin_actor)
 ):
     lesson = _lesson_or_404(db, lesson_id)
     data = payload.model_dump(exclude_unset=True)
@@ -327,7 +327,7 @@ def upload_lesson_video(
     file: UploadFile = File(...),
     duration_seconds: int | None = Form(default=None, ge=1, le=60 * 60 * 12),
     db: Session = Depends(get_db),
-    actor: str = Depends(staff_actor),
+    actor: str = Depends(admin_actor),
 ):
     """Put a video file on the server and point the lesson at it. MP4 or WebM, checked by content,
     not by name. If the browser could read the length it sends it, so staff needn't type it."""
@@ -378,7 +378,7 @@ def move_lesson(
     lesson_id: int,
     direction: Literal["up", "down"],
     db: Session = Depends(get_db),
-    actor: str = Depends(staff_actor),
+    actor: str = Depends(admin_actor),
 ):
     """Swap with the neighbour. Positions are unique per course, so park one on 0 meanwhile."""
     lesson = _lesson_or_404(db, lesson_id)
@@ -401,7 +401,7 @@ def move_lesson(
 
 
 @router.delete("/lessons/{lesson_id}", response_model=list[LessonAdminOut])
-def delete_lesson(lesson_id: int, db: Session = Depends(get_db), actor: str = Depends(staff_actor)):
+def delete_lesson(lesson_id: int, db: Session = Depends(get_db), actor: str = Depends(admin_actor)):
     """Removes the lesson and every customer's progress on it, then closes the gap in the order."""
     lesson = _lesson_or_404(db, lesson_id)
     course = _course_or_404(db, lesson.course_id)

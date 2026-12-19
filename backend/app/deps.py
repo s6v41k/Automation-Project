@@ -1,6 +1,6 @@
 import hmac
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -31,6 +31,7 @@ def get_current_user(
 
 
 def staff_actor(
+    request: Request,
     x_internal_key: str | None = Header(default=None),
     credentials: HTTPAuthorizationCredentials | None = Depends(optional_bearer_scheme),
     db: Session = Depends(get_db),
@@ -41,6 +42,7 @@ def staff_actor(
     if x_internal_key is not None:
         if not hmac.compare_digest(x_internal_key.encode(), INTERNAL_API_KEY.encode()):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid internal API key")
+        request.state.staff_role = "admin"
         return "automation"
     if credentials is None:
         raise HTTPException(
@@ -49,4 +51,13 @@ def staff_actor(
     user = _user_from_token(credentials.credentials, db)
     if not user.is_staff:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This account isn't staff")
+    request.state.staff_role = user.staff_role
     return f"staff:{user.email}"
+
+
+def admin_actor(request: Request, actor: str = Depends(staff_actor)) -> str:
+    """For what only an admin may do: change the catalogue and promo codes, match payments, give
+    refunds. Support staff can do the rest of the back office. The automation counts as admin."""
+    if request.state.staff_role != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This needs an admin account, not support")
+    return actor

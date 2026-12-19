@@ -30,6 +30,7 @@ class UserRow(BaseModel):
     end_date: date | None
     email_verified: bool
     is_staff: bool
+    staff_role: str
 
 
 class UserPage(BaseModel):

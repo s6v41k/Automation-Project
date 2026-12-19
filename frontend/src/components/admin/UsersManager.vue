@@ -2,11 +2,13 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useOpsStore } from "../../stores/ops";
 import { useToastStore } from "../../stores/toast";
+import { useAuthStore } from "../../stores/auth";
 
 // Finding a customer and doing the few things only a person does: give them
 // more time, switch their account on or off. Everything is written to the audit log.
 const ops = useOpsStore();
 const toasts = useToastStore();
+const isAdmin = useAuthStore().user?.staff_role === "admin"; // refunds are admin-only
 
 const PAGE = 20;
 const query = ref("");
@@ -168,7 +170,7 @@ const toggle = (user) =>
               <tr class="row-in">
                 <td class="text-ink">
                   {{ u.email }}
-                  <span v-if="u.is_staff" class="badge badge-warn ml-1">staff</span>
+                  <span v-if="u.is_staff" class="badge badge-warn ml-1">{{ u.staff_role }}</span>
                   <span v-if="!u.email_verified" class="badge badge-muted ml-1">unverified</span>
                 </td>
                 <td class="capitalize">{{ u.product }}</td>
@@ -225,7 +227,7 @@ const toggle = (user) =>
                       <span class="badge" :class="STATUS_BADGE[inv.status]">{{ inv.status }}</span>
                       <span v-if="inv.paid_by" class="font-mono text-xs text-muted">by {{ inv.paid_by }}</span>
                       <button
-                        v-if="inv.can_refund"
+                        v-if="inv.can_refund && isAdmin"
                         type="button"
                         class="btn btn-sm ml-auto"
                         :class="confirmingRefund === inv.id ? 'btn-danger' : 'btn-ghost'"

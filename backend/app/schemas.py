@@ -195,6 +195,13 @@ class MeOut(BaseModel):
     active: bool
     email_reminders: bool
     is_staff: bool
+    staff_role: str | None = None  # "admin" or "support"; None for customers
+
+    @model_validator(mode="after")
+    def _role_only_for_staff(self):
+        if not self.is_staff:
+            self.staff_role = None
+        return self
 
 
 class AccountOut(BaseModel):

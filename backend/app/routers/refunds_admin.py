@@ -18,7 +18,7 @@ from app import audit
 from app.billing import refund_invoice
 from app.config import STRIPE_SECRET_KEY
 from app.database import get_db
-from app.deps import staff_actor
+from app.deps import admin_actor
 from app.email import send_refund_email, send_safely
 from app.models import Invoice, InvoiceStatus, Order, User
 from app.routers.payments import card_payments_enabled
@@ -76,7 +76,7 @@ def customer_invoices(user_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/invoices/{invoice_id}/refund", response_model=RefundOut)
-def refund(invoice_id: int, db: Session = Depends(get_db), actor: str = Depends(staff_actor)):
+def refund(invoice_id: int, db: Session = Depends(get_db), actor: str = Depends(admin_actor)):
     # locked, so two staff clicking at once can't refund the same invoice twice
     invoice = db.query(Invoice).filter(Invoice.id == invoice_id).with_for_update().first()
     if not invoice:
