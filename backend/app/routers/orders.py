@@ -2,24 +2,34 @@ import logging
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app import referral
 from app.config import (
     PAYMENT_BENEFICIARY,
     PAYMENT_IBAN,
     PRODUCT_PRICES,
     PRODUCT_RENEWAL_DAYS,
+    REFERRAL_PERCENT_OFF,
     TEAM_SEATS,
     VAT_RATE,
 )
 from app.credit_note_pdf import credit_note_number, render_credit_note_pdf
 from app.database import get_db
-from app.deps import get_current_user
+from app.deps import _user_from_token, get_current_user, optional_bearer_scheme
 from app.email import send_order_confirmation_email, send_safely
 from app.invoice_pdf import render_invoice_pdf
 from app.models import Invoice, InvoiceStatus, Order, User, utcnow_naive
-from app.promo import PromoError, discounted, find_usable, give_back_one_use, take_one_use
+from app.promo import (
+    PromoError,
+    discounted,
+    find_usable,
+    give_back_one_use,
+    normalise,
+    take_one_use,
+)
 from app.rate_limit import check_rate_limit
 from app.routers.payments import card_payments_enabled
 from app.schemas import CreateOrderRequest, OrderOut, ProductOut, PromoCheckOut, PromoCheckRequest
@@ -86,7 +96,12 @@ def list_products():
 
 
 @router.post("/promo/check", response_model=PromoCheckOut)
-def check_promo(payload: PromoCheckRequest, request: Request, db: Session = Depends(get_db)):
+def check_promo(
+    payload: PromoCheckRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    credentials: HTTPAuthorizationCredentials | None = Depends(optional_bearer_scheme),
+):
     """What a code would do to a plan's price, before anything is ordered. Rate limited:
     otherwise it is a free way to guess codes."""
     check_rate_limit(f"promo:{request.client.host if request.client else 'unknown'}", *RATE_LIMIT_PROMO_CHECK)
@@ -94,13 +109,18 @@ def check_promo(payload: PromoCheckRequest, request: Request, db: Session = Depe
     if price is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown product")
     try:
-        promo = find_usable(db, payload.code)
+        if referral.is_referral_code(payload.code):
+            # A logged-in customer also learns up front if the code is their own or they've paid before.
+            user = _user_from_token(credentials.credentials, db) if credentials else None
+            referral.find_referrer(db, payload.code, user)
+            code, percent_off = normalise(payload.code), REFERRAL_PERCENT_OFF
+        else:
+            promo = find_usable(db, payload.code)
+            code, percent_off = promo.code, promo.percent_off
     except PromoError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    net, vat, total, discount = discounted(price, promo.percent_off)
-    return PromoCheckOut(
-        code=promo.code, percent_off=promo.percent_off, discount=discount, price=net, vat_amount=vat, total=total
-    )
+    net, vat, total, discount = discounted(price, percent_off)
+    return PromoCheckOut(code=code, percent_off=percent_off, discount=discount, price=net, vat_amount=vat, total=total)
 
 
 @router.get("/payment-info", response_model=PaymentInfoOut)
@@ -132,13 +152,20 @@ def create_order(
     discount = None
     vat = round(price * VAT_RATE, 2)
     promo = None
+    code = None
+    referrer_id = None
     if payload.promo_code and payload.promo_code.strip():
         try:
-            promo = find_usable(db, payload.promo_code)
-            take_one_use(db, promo)
+            if referral.is_referral_code(payload.promo_code):
+                referrer_id = referral.find_referrer(db, payload.promo_code, user).id
+                code, percent_off = normalise(payload.promo_code), REFERRAL_PERCENT_OFF
+            else:
+                promo = find_usable(db, payload.promo_code)
+                take_one_use(db, promo)
+                code, percent_off = promo.code, promo.percent_off
         except PromoError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-        price, vat, _, discount = discounted(price, promo.percent_off)
+        price, vat, _, discount = discounted(price, percent_off)
 
     today = date.today()
     order = Order(
@@ -150,8 +177,9 @@ def create_order(
         account_created=True,
         user_id=user.id,
         consent_at=utcnow_naive(),
-        promo_code=promo.code if promo else None,
+        promo_code=code,
         discount_amount=discount,
+        referrer_id=referrer_id,
     )
     db.add(order)
     db.flush()
@@ -231,7 +259,7 @@ def cancel_order(order_id: int, user: User = Depends(get_current_user), db: Sess
             detail="Only unpaid orders can be cancelled here. For a refund on a paid order, contact us.",
         )
     invoice.status = InvoiceStatus.cancelled
-    if order.promo_code:
+    if order.promo_code and not order.referrer_id:  # invite codes have no use count
         give_back_one_use(db, order.promo_code)
     db.commit()
     db.refresh(order)

@@ -130,3 +130,4 @@ These had gaps that would hurt in production; all fixed and covered by tests (94
     until staff handle them or the reporter's account is deleted (Privacy §2).
 18. **Uploaded videos** are stored unencrypted on the API's disk or volume and are not in the database backups.
 19. **New-course emails** are opt-in (consent, `users.email_new_courses`, default off) and separate from the reminder switch; the unsubscribe link switches off both. Privacy §2 and §6 mention them.
+20. **Invite-a-friend programme:** the inviter's reward (30 days) is not taken back when the friend is refunded later, so someone with two accounts could farm days at the cost of a real payment and refund. The days cost nothing in cash; decide if you want a claw-back. Terms don't describe the programme yet: add a sentence before a real launch. The code is personal data of the owner (Privacy §2) and is erased with the account.

@@ -98,6 +98,16 @@ def send_account_deleted_email(to: str) -> None:
     )
 
 
+def send_referral_reward_email(to: str, days: int, new_end_date: str) -> None:
+    send_email(
+        to,
+        "A friend joined LoopCasts with your code",
+        f"A friend just paid for their first plan with your invite code, so we've added {days} days to your access.\n\n"
+        f"Your plan now runs until {new_end_date}.\n\n"
+        "Thanks for spreading the word. Your code and what it has earned are in your account.\n",
+    )
+
+
 def send_order_confirmation_email(
     to: str,
     invoice_number: str,

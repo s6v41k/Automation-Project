@@ -8,6 +8,7 @@ import LearningSection from "../components/account/LearningSection.vue";
 import CertificatesSection from "../components/account/CertificatesSection.vue";
 import PlansSection from "../components/account/PlansSection.vue";
 import OrdersSection from "../components/account/OrdersSection.vue";
+import InviteSection from "../components/account/InviteSection.vue";
 import TeamSection from "../components/account/TeamSection.vue";
 import PreferencesSection from "../components/account/PreferencesSection.vue";
 import DataSection from "../components/account/DataSection.vue";
@@ -155,6 +156,7 @@ function logout() {
       <CertificatesSection />
       <PlansSection />
       <OrdersSection />
+      <InviteSection />
       <TeamSection />
       <PreferencesSection />
       <DataSection />

@@ -31,7 +31,7 @@ import { COMPANY } from "../../config/company";
           <td>
             <strong>Account:</strong> email address, password (stored only as a bcrypt hash — never in
             readable form), your plan and its start/end dates, whether access is active, whether your
-            email is verified, your email preferences (reminders, new-course emails)
+            email is verified, your email preferences (reminders, new-course emails), your personal invite code
           </td>
           <td>To create and run your account and give you access to what you bought</td>
           <td>Contract</td>

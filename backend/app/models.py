@@ -72,6 +72,8 @@ class User(Base):
     # settings or the unsubscribe link in the email itself.
     email_reminders: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     # "A new course is out" emails: opt-in (marketing), so off until the customer ticks it.
+    # The code this customer gives to friends (app/referral.py); made on first use.
+    referral_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
     email_new_courses: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false())
     # Staff may open the ops dashboard with their own login. Granted from the
     # command line only (python -m app.staff grant <email>), never through the site.
@@ -295,6 +297,10 @@ class Order(Base):
     # `price` is already the discounted amount, which is what the invoice carries.
     promo_code: Mapped[str | None] = mapped_column(String(30), nullable=True)
     discount_amount: Mapped[float | None] = mapped_column(Numeric(8, 2), nullable=True)
+    # Set when the customer used a friend's invite code: who gets the reward once this is paid,
+    # and when they got it. A plain number, not a foreign key: it must survive the friend's account deletion.
+    referrer_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    referral_rewarded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     invoices: Mapped[list["Invoice"]] = relationship(back_populates="order")
 

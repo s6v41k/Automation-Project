@@ -9,6 +9,8 @@ export const useBillingStore = defineStore("billing", {
     // Where to send the bank transfer — null fields until it's configured —
     // and whether paying by card is switched on.
     paymentInfo: null,
+    // The customer's own invite code and what it earned (GET /referrals/me).
+    referral: null,
   }),
 
   actions: {
@@ -18,6 +20,11 @@ export const useBillingStore = defineStore("billing", {
 
     async fetchPaymentInfo() {
       this.paymentInfo = await apiFetch("/payment-info");
+    },
+
+    async fetchReferral() {
+      const auth = useAuthStore();
+      this.referral = await apiFetch("/referrals/me", { token: auth.token });
     },
 
     async fetchMyOrders() {
@@ -40,7 +47,9 @@ export const useBillingStore = defineStore("billing", {
 
     // What a promo code does to a plan's price. Throws the server's reason if it can't be used.
     checkPromo(code, product) {
-      return apiFetch("/promo/check", { method: "POST", body: { code, product } });
+      const auth = useAuthStore();
+      // The token lets the server say up front that an invite code is your own, or that you've paid before.
+      return apiFetch("/promo/check", { method: "POST", body: { code, product }, token: auth.token });
     },
 
     // The invoice as a PDF: { blob, filename }.

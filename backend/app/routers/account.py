@@ -98,6 +98,7 @@ def export_my_data(response: Response, user: User = Depends(get_current_user), d
             "email_verified": user.email_verified,
             "renewal_reminder_emails": user.email_reminders,
             "new_course_emails": user.email_new_courses,
+            "invite_code": user.referral_code,
             "terms_accepted_at": user.terms_accepted_at.isoformat() + "Z" if user.terms_accepted_at else None,
             "terms_version": user.terms_version,
         },
@@ -206,6 +207,8 @@ def delete_my_account(
     db.query(Review).filter(Review.user_id == user.id).delete()
     _tickets_of(db, user).delete(synchronize_session=False)
     db.query(Order).filter(Order.user_id == user.id).update({"user_id": None})
+    # orders their code discounted stay (they are invoices) but no longer point at them
+    db.query(Order).filter(Order.referrer_id == user.id).update({"referrer_id": None})
     # A team licence ends with its owner's account: pending invitations go, and the
     # colleagues are no longer linked (they keep access until their end date).
     db.query(TeamInvite).filter(TeamInvite.owner_id == user.id).delete()

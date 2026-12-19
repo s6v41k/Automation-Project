@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.config import PRODUCT_RENEWAL_DAYS
 from app.models import Invoice, InvoiceStatus, User, utcnow_naive
+from app.referral import reward_referrer
 from app.team import sync_members
 
 
@@ -15,6 +16,7 @@ def settle_invoice(db: Session, invoice: Invoice) -> None:
     """Mark the invoice paid and start (or extend) the customer's plan. The caller commits."""
     invoice.status = InvoiceStatus.paid
     activate_user_from_paid_invoice(db, invoice)
+    reward_referrer(db, invoice)
 
 
 def activate_user_from_paid_invoice(db: Session, invoice: Invoice) -> None:

@@ -148,6 +148,14 @@ class PromoCheckRequest(BaseModel):
     product: str
 
 
+class ReferralOut(BaseModel):
+    code: str
+    percent_off: int
+    reward_days: int
+    friends_paid: int
+    days_earned: int
+
+
 class PromoCheckOut(BaseModel):
     code: str
     percent_off: int

@@ -1,6 +1,7 @@
 import { nextTick } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "../stores/auth";
+import { rememberInvite } from "../utils/invite";
 
 const router = createRouter({
   history: createWebHistory(),
@@ -144,6 +145,7 @@ const router = createRouter({
 });
 
 router.beforeEach((to) => {
+  rememberInvite(to.query.ref);
   const auth = useAuthStore();
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { name: "login", query: { redirect: to.fullPath } };

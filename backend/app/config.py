@@ -50,6 +50,10 @@ VAT_RATE = 0.21  # Belgium standard rate
 # How many days a paid invoice extends end_date by, for subscription
 # products. "single" is a one-off course purchase (lifetime access, no
 # recurring end_date), so it's not in this map.
+# Referral programme (app/referral.py): what a friend saves and what the inviter gets.
+REFERRAL_PERCENT_OFF = int(os.getenv("REFERRAL_PERCENT_OFF", "10"))
+REFERRAL_REWARD_DAYS = int(os.getenv("REFERRAL_REWARD_DAYS", "30"))
+
 PRODUCT_RENEWAL_DAYS = {"monthly": 30, "yearly": 365, "team": 365}
 
 # A team licence: this many people in all, the buyer included (see app/team.py).

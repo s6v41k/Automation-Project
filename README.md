@@ -174,6 +174,12 @@ endpoints — they don't duplicate any business logic.
   dashboard "Accounting"): one row per invoice dated in that month plus negative credit-note rows for refunds
   made in it (net, VAT, total, customer, VAT number, country, status, how it was paid). Cells that would run as
   spreadsheet formulas are neutralised, the file opens in Excel (BOM), and every download is audited.
+- **Invite friends**: every customer has a personal code (`FRIEND-XXXXXX`, shown in the account page with a
+  copy-link button; `GET /referrals/me`). A friend types it in the promo box (or arrives through
+  `/register?ref=CODE`, which pre-fills it) and gets 10% off a first plan; when that invoice is paid, by card
+  or a matched transfer, the owner gets 30 more days, once per order, plus an email. Not valid on your own code
+  or after a paid plan. Set `REFERRAL_PERCENT_OFF` / `REFERRAL_REWARD_DAYS` to change the numbers. The reward
+  is not taken back if the friend is later refunded (see `docs/COMPLIANCE.md`).
 - **Related courses**: a course page ends with up to three similar live courses (same level, shared title
   words, and what other customers saved together with it). `GET /courses/{id}/related`.
 - **New-course emails**: opt-in (off by default) switch on the account page. The first time staff publish a

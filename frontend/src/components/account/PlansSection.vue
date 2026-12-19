@@ -5,6 +5,7 @@ import { useBillingStore } from "../../stores/billing";
 import { useToastStore } from "../../stores/toast";
 import { ApiError } from "../../api/client";
 import { formatAccessPeriod, formatPrice } from "../../utils/format";
+import { forgetInvite, storedInvite } from "../../utils/invite";
 import { confettiBurst } from "../../utils/confetti";
 import { saveBlob } from "../../utils/download";
 import { useShake } from "../../composables/motion";
@@ -38,6 +39,12 @@ const { el: formEl, shake } = useShake();
 function select(plan) {
   selected.value = plan;
   removePromo();
+  // Arrived through a friend's invite link: put the code in and check it.
+  const invite = storedInvite();
+  if (invite) {
+    promoInput.value = invite;
+    applyPromo();
+  }
   acceptTerms.value = false;
   error.value = null;
   placed.value = null;
@@ -70,6 +77,7 @@ async function placeOrder() {
   placing.value = true;
   try {
     placed.value = await billing.buy(selected.value.product, acceptTerms.value, promo.value?.code ?? null);
+    forgetInvite();
     selected.value = null;
     await nextTick();
     if (placedCheck.value) confettiBurst(placedCheck.value);
