@@ -13,7 +13,7 @@ import urllib.request
 from datetime import timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy.orm import Session
@@ -122,8 +122,8 @@ def _post_to_n8n(url: str, payload: dict, timeout: int) -> dict | None:
 
 
 @router.get("/faq", response_model=list[FaqOut])
-def faq():
-    return faq_entries()
+def faq(lang: str = Query("en", max_length=5)):
+    return faq_entries(lang)
 
 
 @router.post("/assistant/message", response_model=AssistantOut)

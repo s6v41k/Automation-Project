@@ -1,3 +1,6 @@
+import { i18n } from "../i18n";
+import { SERVER_ERRORS, SERVER_ERROR_PATTERNS } from "../i18n/serverErrors";
+
 const BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 export class ApiError extends Error {
@@ -15,13 +18,26 @@ export function onSessionExpired(handler) {
   sessionExpiredHandler = handler;
 }
 
+// The server writes its messages in English; show the ones a customer can run into in the interface language.
+function localized(text) {
+  const { t, te, locale } = i18n.global;
+  if (locale.value === "en") return text;
+  const key = SERVER_ERRORS[text];
+  if (key && te(key)) return t(key);
+  for (const [pattern, patternKey, names] of SERVER_ERROR_PATTERNS) {
+    const match = pattern.exec(text);
+    if (match && te(patternKey)) return t(patternKey, Object.fromEntries(names.map((name, i) => [name, match[i + 1]])));
+  }
+  return text;
+}
+
 // FastAPI sends `detail` as a string for our own errors but as a list of
 // objects for request-validation errors (e.g. a too-short password).
 function messageFrom(payload, status) {
   const detail = payload?.detail;
-  if (typeof detail === "string") return detail;
+  if (typeof detail === "string") return localized(detail);
   if (Array.isArray(detail)) {
-    const messages = detail.map((d) => d.msg?.replace(/^Value error, /, "")).filter(Boolean);
+    const messages = detail.map((d) => localized(d.msg?.replace(/^Value error, /, "") ?? "")).filter(Boolean);
     if (messages.length) return messages.join(" ");
   }
   return `Request failed (${status})`;

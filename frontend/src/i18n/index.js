@@ -4,7 +4,7 @@ import nl from "./nl.json";
 import fr from "./fr.json";
 
 // English, Dutch and French. English is the fallback for anything not translated yet
-// (the admin dashboard, the legal pages and messages that come from the server stay English).
+// (the admin dashboard and the legal pages stay English; server messages are mapped in serverErrors.js).
 export const LOCALES = [
   { code: "en", label: "English", short: "EN" },
   { code: "nl", label: "Nederlands", short: "NL" },

@@ -163,3 +163,26 @@ def test_tickets_are_exported_and_erased_with_the_account(client, db_session, lo
     assert resp.status_code == 200
     db_session.expire_all()
     assert [t.email for t in db_session.query(SupportTicket).all()] == ["anna@example.com"]
+
+
+def test_faq_comes_in_dutch_and_french_with_the_same_numbers(client):
+    english = client.get("/faq").json()
+    for lang, expected_topic in (("nl", "Bestellen"), ("fr", "Commander")):
+        entries = client.get("/faq", params={"lang": lang}).json()
+        assert [e["id"] for e in entries] == [e["id"] for e in english]
+        assert [e.get("link") for e in entries] == [e.get("link") for e in english]
+        assert entries[0]["topic"] == expected_topic
+        assert entries[0]["question"] != english[0]["question"]
+        for entry in entries:
+            assert "{" not in entry["answer"], entry["id"]  # every placeholder was filled
+    # the prices and the VAT rate are read from the config, so they are the same figures in every language
+    nl_prices = next(e for e in client.get("/faq", params={"lang": "nl"}).json() if e["id"] == "prices")["answer"]
+    en_prices = next(e for e in english if e["id"] == "prices")["answer"]
+    import re
+
+    assert re.findall(r"\d+\.\d\d", nl_prices) == re.findall(r"\d+\.\d\d", en_prices)
+    assert "21% btw" in nl_prices
+
+
+def test_an_unknown_language_gets_english(client):
+    assert client.get("/faq", params={"lang": "de"}).json() == client.get("/faq").json()

@@ -132,7 +132,7 @@ endpoints — they don't duplicate any business logic.
   redirects to it; the address is only as private as that host, so for real
   protection use a CDN link that is itself private). Uploading files through
   the dashboard isn't built: copy files into the folder and enter `/media/<file>`.
-- **Help**: `GET /faq` (the `/help` page; also the assistant's only source,
+- **Help**: `GET /faq?lang=nl|fr` (English by default; Dutch and French texts in `app/knowledge_i18n.py`, numbers still read from the config; the `/help` page; also the assistant's only source,
   built from the config so prices and periods can't drift), `POST
   /assistant/message` and `POST /support/tickets`. The assistant is the
   `support-assistant` n8n workflow (Gemini): the API sends it the question,

@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { RouterLink } from "vue-router";
 import { apiFetch } from "../api/client";
 import { useChatStore } from "../stores/chat";
@@ -12,16 +13,20 @@ const entries = ref([]);
 const loading = ref(true);
 const failed = ref(false);
 const query = ref("");
+const { locale } = useI18n();
 
-onMounted(async () => {
+// The articles come from the API in the interface language; switching language fetches them again.
+async function load() {
   try {
-    entries.value = await apiFetch("/faq");
+    entries.value = await apiFetch(`/faq?lang=${locale.value}`);
+    failed.value = false;
   } catch {
     failed.value = true;
   } finally {
     loading.value = false;
   }
-});
+}
+watch(locale, load, { immediate: true });
 
 const groups = computed(() => {
   const q = query.value.trim().toLowerCase();
@@ -63,7 +68,6 @@ const groups = computed(() => {
     <p v-else-if="failed" role="alert" class="notice notice-bad mt-8">{{ $t('help.failed') }}</p>
 
     <template v-else>
-      <p v-if="$i18n.locale !== 'en'" class="mt-4 text-xs text-muted">{{ $t("help.faqNote") }}</p>
       <p v-if="!groups.length" class="mt-8 text-ink-soft" role="status">
         {{ $t("help.nothing", { query }) }}
         <button type="button" class="link" @click="chat.openChat(query)">{{ $t('help.askInstead') }}</button>

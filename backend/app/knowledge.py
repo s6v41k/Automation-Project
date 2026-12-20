@@ -15,6 +15,7 @@ from app.config import (
     VAT_RATE,
     WITHDRAWAL_DAYS,
 )
+from app.knowledge_i18n import INCLUDING_VAT, LANGUAGES, PERIOD, PLAN_NAME, TEXT, TOPICS
 
 
 def _plans() -> str:
@@ -27,7 +28,7 @@ def _plans() -> str:
     return "; ".join(lines)
 
 
-def faq_entries() -> list[dict]:
+def _english_entries() -> list[dict]:
     vat = round(VAT_RATE * 100)
     return [
         {
@@ -183,6 +184,43 @@ def faq_entries() -> list[dict]:
             "link": "/help#contact",
         },
     ]
+
+
+def _plans_in(lang: str) -> str:
+    lines = []
+    for product, net in PRODUCT_PRICES.items():
+        days = PRODUCT_RENEWAL_DAYS.get(product)
+        period = PERIOD[lang]["days"].format(n=days) if days else PERIOD[lang]["once"]
+        total = f"{round(net * (1 + VAT_RATE), 2):.2f}"
+        lines.append(
+            f"{PLAN_NAME[lang].get(product, product.capitalize())}: "
+            + INCLUDING_VAT[lang].format(total=total, net=f"{net:.2f}", period=period)
+        )
+    return "; ".join(lines)
+
+
+def faq_entries(lang: str = "en") -> list[dict]:
+    """The FAQ in English, Dutch ("nl") or French ("fr"); anything else gives English. The ids, order,
+    links and numbers are the same in every language."""
+    entries = _english_entries()
+    if lang not in LANGUAGES:
+        return entries
+    context = {
+        "plans": _plans_in(lang),
+        "vat": round(VAT_RATE * 100),
+        "grace": GRACE_PERIOD_DAYS,
+        "seats": TEAM_SEATS,
+        "colleagues": TEAM_SEATS - 1,
+        "withdrawal": WITHDRAWAL_DAYS,
+        "email": SUPPORT_EMAIL,
+    }
+    translated = []
+    for entry in entries:
+        question, answer = TEXT[lang][entry["id"]]
+        translated.append(
+            {**entry, "topic": TOPICS[lang][entry["topic"]], "question": question, "answer": answer.format(**context)}
+        )
+    return translated
 
 
 def knowledge_text() -> str:
