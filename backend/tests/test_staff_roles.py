@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from app import staff
-from app.models import BankTransaction, Invoice, InvoiceStatus, User
+from app.models import AuditEntry, BankTransaction, Invoice, InvoiceStatus, Order, User
 from tests.test_staff import _Session
 
 
@@ -94,3 +94,39 @@ def test_the_command_line_sets_the_role(db_session, make_user, monkeypatch):
     assert user.staff_role == "admin"
     assert staff.main(["x", "grant", "helper@shop.example", "boss"]) == 2
     assert db_session.query(User).filter(User.staff_role == "boss").count() == 0
+
+
+# Erasing a customer's account.
+def test_admin_can_erase_a_customer_but_keeps_the_invoices(client, db_session, admin, make_user):
+    _, headers = admin
+    customer = make_user(email="gone@example.com")
+    order = Order(
+        user_id=customer.id, customer_name="Gone", email="gone@example.com", product="pro", price=10, order_date=date.today()
+    )
+    db_session.add(order)
+    db_session.commit()
+    customer_id, order_id = customer.id, order.id
+
+    assert client.delete(f"/internal/users/{customer_id}", headers=headers).status_code == 204
+
+    db_session.expire_all()
+    assert db_session.get(User, customer_id) is None
+    assert db_session.get(Order, order_id).user_id is None  # invoices stay, detached
+    entry = db_session.query(AuditEntry).filter(AuditEntry.action == "user.delete").one()
+    assert entry.target == f"user:{customer_id}"
+    assert "gone@example.com" not in (entry.detail or "")
+
+
+def test_only_a_signed_in_admin_can_erase_an_account(client, support, internal_headers, make_user):
+    customer = make_user(email="kept@example.com")
+    _, support_headers = support
+    assert client.delete(f"/internal/users/{customer.id}", headers=support_headers).status_code == 403
+    # the automation key is an admin, but this is a decision for a person
+    assert client.delete(f"/internal/users/{customer.id}", headers=internal_headers).status_code == 403
+
+
+def test_staff_accounts_and_unknown_ids_are_not_erased(client, admin, make_user):
+    _, headers = admin
+    colleague = make_user(email="colleague@example.com", is_staff=True, staff_role="support")
+    assert client.delete(f"/internal/users/{colleague.id}", headers=headers).status_code == 409
+    assert client.delete("/internal/users/999999", headers=headers).status_code == 404

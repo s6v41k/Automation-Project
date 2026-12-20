@@ -73,7 +73,6 @@ async function remove(review) {
       Reviews
       <span class="ml-1 font-mono text-sm font-normal text-muted">({{ ops.reviews.total }})</span>
     </h2>
-    <p class="mt-1 text-sm text-ink-soft">Reviews are public as soon as they're written. Customers can report one; remove spam or abuse here, or keep a review and clear its reports. Both are logged.</p>
 
     <div class="mt-4 flex gap-2" role="group" aria-label="Which reviews to show">
       <button

@@ -45,10 +45,6 @@ function send() {
   <section aria-labelledby="reminders-heading">
     <p class="eyebrow">// 07 Reminders</p>
     <h2 id="reminders-heading" class="font-display mt-2 text-2xl font-bold text-ink">Course reminders</h2>
-    <p class="mt-1 text-sm text-ink-soft">
-      Customers with a live plan who stopped partway through a course get one email with a link to their next
-      lesson. Only people who left reminders on, and never more than one every three weeks.
-    </p>
 
     <div class="card ticks mt-4 p-6">
       <div class="flex flex-wrap items-center gap-3">

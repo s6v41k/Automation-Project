@@ -37,6 +37,7 @@ materials. This repo rebuilds it as a proper product:
 | Ops dashboard                 | http://localhost:5173/admin (staff login, see "Staff access") |
 | MySQL                         | localhost:3307 (host-side port, to avoid clashing with a local MySQL install; containers talk to `mysql:3306` internally) |
 | Mailpit (mail catcher UI)     | http://localhost:8025                     |
+| Adminer (database in the browser, opt-in) | http://localhost:8081 after `docker compose --profile tools up -d adminer`; server `mysql`, login `DB_USER` / `DB_PASSWORD` from `.env`. Local only. |
 | n8n                           | http://localhost:5678                     |
 | MCP server                    | http://localhost:3333/mcp (Streamable HTTP) |
 | Prometheus                    | http://localhost:9090                     |

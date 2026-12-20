@@ -196,6 +196,33 @@ def send_login_otp_email(to: str, code: str) -> None:
     )
 
 
+def send_account_removed_email(to: str) -> None:
+    """The same erasure, but done by our team rather than asked for by the customer."""
+    send_multilingual(
+        to,
+        [
+            (
+                "Your LoopCasts account was removed",
+                ("Our team has removed your LoopCasts account and the personal data tied to it.\n\n"
+                "Invoices and order records are kept for as long as accounting and tax law requires "
+                "(see our Privacy Policy). If you think this was a mistake, contact us."),
+            ),
+            (
+                "Uw LoopCasts-account is verwijderd door ons team",
+                ("Ons team heeft uw LoopCasts-account en de persoonsgegevens die eraan gekoppeld waren, verwijderd.\n\n"
+                "Facturen en bestelgegevens bewaren we zo lang als de boekhoud- en belastingwetgeving vereist "
+                "(zie ons privacybeleid). Denkt u dat dit een vergissing is, neem dan contact met ons op."),
+            ),
+            (
+                "Votre compte LoopCasts a été supprimé par notre équipe",
+                ("Notre équipe a supprimé votre compte LoopCasts et les données personnelles qui y étaient liées.\n\n"
+                "Les factures et les commandes sont conservées aussi longtemps que la loi comptable et fiscale l'exige "
+                "(voir notre politique de confidentialité). Si vous pensez à une erreur, contactez-nous."),
+            ),
+        ],
+    )
+
+
 def send_account_deleted_email(to: str) -> None:
     send_multilingual(
         to,

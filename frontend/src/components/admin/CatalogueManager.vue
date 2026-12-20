@@ -78,9 +78,6 @@ const lessonAction = (fn) => async (...args) => {
           Courses and lessons
           <span class="ml-1 font-mono text-sm font-normal text-muted">({{ ops.courses.length }})</span>
         </h2>
-        <p class="mt-1 text-sm text-ink-soft">
-          Only published courses are visible to customers. Video count and length follow the lessons.
-        </p>
       </div>
       <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="showNew" @click="showNew = !showNew">
         {{ showNew ? "Cancel" : "New course" }}
@@ -142,12 +139,16 @@ const lessonAction = (fn) => async (...args) => {
                   v-if="c.status !== 'live'"
                   type="button"
                   class="btn btn-primary btn-sm ml-2"
-                  :disabled="busy"
+                  :disabled="busy || c.lesson_count === 0"
                   :aria-label="`Publish ${c.title}`"
+                  :aria-describedby="c.lesson_count === 0 ? `nolesson-${c.id}` : undefined"
                   @click="setStatus(c, 'live', `“${c.title}” is published.`)"
                 >
                   Publish
                 </button>
+                <span v-if="c.status !== 'live' && c.lesson_count === 0" :id="`nolesson-${c.id}`" class="mt-1 block font-mono text-xs text-muted">
+                  Add a lesson first
+                </span>
                 <button
                   v-else
                   type="button"

@@ -67,9 +67,6 @@ function state(promo) {
           Promo codes
           <span class="ml-1 font-mono text-sm font-normal text-muted">({{ ops.promos.length }})</span>
         </h2>
-        <p class="mt-1 text-sm text-ink-soft">
-          A percentage off any plan, typed by the customer at checkout. VAT is worked out on the discounted price.
-        </p>
       </div>
       <button type="button" class="btn btn-ghost btn-sm" :aria-expanded="showNew" @click="showNew = !showNew">
         {{ showNew ? "Cancel" : "New code" }}

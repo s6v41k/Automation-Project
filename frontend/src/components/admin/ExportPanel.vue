@@ -33,10 +33,6 @@ async function download() {
   <section aria-labelledby="export-heading">
     <p class="eyebrow">// 09 Accounting</p>
     <h2 id="export-heading" class="font-display mt-2 text-2xl font-bold text-ink">Accounting export</h2>
-    <p class="mt-1 text-sm text-ink-soft">
-      Every invoice dated in the month, plus a negative line for each credit note issued in it: net, VAT and total, with the
-      customer's company and VAT number. Opens in Excel. Each download is logged.
-    </p>
     <div class="card ticks mt-4 flex flex-wrap items-end gap-4 p-6">
       <div>
         <label for="export-month" class="label">Month</label>

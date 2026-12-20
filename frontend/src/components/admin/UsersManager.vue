@@ -5,7 +5,7 @@ import { useToastStore } from "../../stores/toast";
 import { useAuthStore } from "../../stores/auth";
 
 // Finding a customer and doing the few things only a person does: give them
-// more time, switch their account on or off. Everything is written to the audit log.
+// more time, switch their account on or off, erase it. Everything is written to the audit log.
 const ops = useOpsStore();
 const toasts = useToastStore();
 const isAdmin = useAuthStore().user?.staff_role === "admin"; // refunds are admin-only
@@ -62,6 +62,26 @@ async function refund(user, invoice, mode) {
       await load(); // the account may have been switched off
     },
     `${invoice.invoice_number}: €${(mode === "full" ? invoice.refund_full : invoice.refund_proportional).toFixed(2)} refunded.`,
+  );
+}
+
+// Erasing an account is final, so like a refund it takes a second click.
+const confirmingDelete = ref(null);
+function erase(user) {
+  if (confirmingDelete.value !== user.id) {
+    confirmingDelete.value = user.id;
+    setTimeout(() => confirmingDelete.value === user.id && (confirmingDelete.value = null), 4000);
+    return;
+  }
+  confirmingDelete.value = null;
+  return run(
+    user,
+    async () => {
+      await ops.deleteUser(user.id);
+      if (openId.value === user.id) openId.value = null;
+      await load();
+    },
+    `${user.email} was erased.`,
   );
 }
 
@@ -132,7 +152,6 @@ const toggle = (user) =>
       Customers
       <span class="ml-1 font-mono text-sm font-normal text-muted">({{ ops.users.total }})</span>
     </h2>
-    <p class="mt-1 text-sm text-ink-soft">Find an account, give it more time, or switch it on or off.</p>
 
     <div class="mt-4 max-w-sm">
       <label for="user-search" class="label">Search by email</label>
@@ -211,6 +230,17 @@ const toggle = (user) =>
                       @click="toggle(u)"
                     >
                       {{ u.active ? "Switch off" : "Switch on" }}
+                    </button>
+                    <button
+                      v-if="isAdmin && !u.is_staff"
+                      type="button"
+                      class="btn btn-sm"
+                      :class="confirmingDelete === u.id ? 'btn-danger' : 'btn-ghost'"
+                      :disabled="busyId === u.id"
+                      :aria-label="`Erase ${u.email}`"
+                      @click="erase(u)"
+                    >
+                      {{ confirmingDelete === u.id ? "Click again to erase" : "Erase" }}
                     </button>
                   </div>
                 </td>

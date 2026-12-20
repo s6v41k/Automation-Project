@@ -109,6 +109,13 @@ export const useOpsStore = defineStore("ops", {
       this._replaceUser({ ...this.users.items.find((u) => u.id === userId), active });
     },
 
+    // Erases the account (invoices stay, detached). The server only lets a signed-in admin do this.
+    async deleteUser(userId) {
+      await this._send("DELETE", `/internal/users/${userId}`);
+      this.expiring = this.expiring.filter((a) => a.id !== userId);
+      this.lapsed = this.lapsed.filter((a) => a.id !== userId);
+    },
+
     // --- promo codes -------------------------------------------------------
 
     async fetchPromos() {

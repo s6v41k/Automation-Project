@@ -38,9 +38,6 @@ watch(() => ops.changes, () => load());
       Audit log
       <span class="ml-1 font-mono text-sm font-normal text-muted">({{ ops.audit.total }})</span>
     </h2>
-    <p class="mt-1 text-sm text-ink-soft">
-      Every change made here or by the automation, with who made it. Entries can't be edited from the site.
-    </p>
 
     <p v-if="error" role="alert" class="notice notice-bad mt-4">{{ error }}</p>
 

@@ -17,6 +17,21 @@ services:
       timeout: 5s
       retries: 10
 
+  # A web page for looking at the database by eye: http://localhost:8081 (server "mysql", the DB_* login from .env).
+  # Not started by default: `docker compose --profile tools up -d adminer`. Never run it on a public server.
+  adminer:
+    image: adminer:4
+    profiles: ["tools"]
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      ADMINER_DEFAULT_SERVER: mysql
+      ADMINER_DESIGN: pepa-linha-dark
+    ports:
+      - "127.0.0.1:8081:8080"
+
   # Dumps the database every BACKUP_INTERVAL_HOURS into ./backups (see README: Backups).
   backup:
     image: mysql:8

@@ -13,7 +13,9 @@ from sqlalchemy.orm import Session
 
 from app import audit
 from app.database import get_db
-from app.deps import staff_actor
+from app.deps import admin_actor, staff_actor
+from app.email import send_account_removed_email, send_safely
+from app.erasure import erase_user
 from app.models import AuditEntry, User
 from app.team import sync_members
 
@@ -88,6 +90,28 @@ def extend_plan(user_id: int, payload: ExtendIn, db: Session = Depends(get_db), 
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_user(user_id: int, db: Session = Depends(get_db), actor: str = Depends(admin_actor)):
+    """Erase a customer's account the way they could themselves (what is kept: app/erasure.py).
+
+    Only an admin signed in on the site: the automation key can't do this, and neither can
+    staff accounts be erased here, so nobody locks the team out by a misclick.
+    """
+    if not actor.startswith("staff:"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Accounts are erased from a signed-in admin session only")
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
+    if user.is_staff:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Staff accounts can't be erased here; remove the staff role first")
+    email = user.email
+    erase_user(db, user)
+    # the log keeps the id only: the address is exactly what was erased
+    audit.record(db, actor, "user.delete", f"user:{user_id}", "account erased")
+    db.commit()
+    send_safely(send_account_removed_email, email)
 
 
 @router.get("/audit", response_model=AuditPage)

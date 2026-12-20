@@ -109,9 +109,6 @@ const match = (paymentId, invoice) =>
         <div>
           <p class="eyebrow">// Staff</p>
           <h1 class="font-display mt-2 text-4xl font-bold tracking-tight text-ink">Ops dashboard</h1>
-          <p class="mt-1 text-sm text-ink-soft">
-            Read/write view over the same <code class="font-mono text-ink">/internal</code> endpoints the n8n automation calls.
-          </p>
         </div>
         <p class="font-mono text-xs text-muted">
           Signed in as {{ auth.user.email }}
@@ -140,7 +137,6 @@ const match = (paymentId, invoice) =>
             Expiring soon
             <span class="ml-1 font-mono text-sm font-normal text-muted">({{ ops.expiring.length }})</span>
           </h2>
-          <p class="mt-1 text-sm text-ink-soft">Within 30 days — n8n already emails these daily.</p>
           <div tabindex="0" class="table-wrap mt-4">
             <table>
               <thead>
@@ -171,9 +167,6 @@ const match = (paymentId, invoice) =>
             Lapsed, not yet deactivated
             <span class="ml-1 font-mono text-sm font-normal text-muted">({{ ops.lapsed.length }})</span>
           </h2>
-          <p class="mt-1 text-sm text-ink-soft">
-            Past the grace period — n8n deactivates these daily. Deactivate manually if needed.
-          </p>
           <div tabindex="0" class="table-wrap mt-4">
             <table>
               <thead>
@@ -216,9 +209,6 @@ const match = (paymentId, invoice) =>
             Unmatched payments
             <span class="ml-1 font-mono text-sm font-normal text-muted">({{ ops.unmatched.length }})</span>
           </h2>
-          <p class="mt-1 text-sm text-ink-soft">
-            n8n tries to auto-match these with AI; anything it isn't confident about ends up here too.
-          </p>
           <div tabindex="0" class="table-wrap mt-4">
             <table>
               <thead>
